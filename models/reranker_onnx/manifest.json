@@ -1,0 +1,42 @@
+{
+  "timestamp_utc": "2026-11-14T02:54:33.581506+00:00",
+  "source_model_id": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "commit_hash": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "max_length": 256,
+  "calibration_samples": 200,
+  "input_names": [
+    "input_ids",
+    "attention_mask",
+    "token_type_ids"
+  ],
+  "output_names": [
+    "logits"
+  ],
+  "files": {
+    "onnx_fp32": {
+      "filename": "model_fp32.onnx",
+      "size_mb": 86.8
+    },
+    "onnx_int8_dynamic": {
+      "filename": "model_int8_dynamic.onnx",
+      "size_mb": 56.13
+    },
+    "onnx_int8_static": {
+      "filename": "model_int8_static.onnx",
+      "size_mb": 56.18
+    }
+  },
+  "verification_50_pairs": {
+    "pytorch_vs_onnx_fp32_max_abs_diff": 4.8e-06,
+    "pytorch_vs_onnx_fp32_mean_abs_diff": 1.3e-06,
+    "pytorch_vs_int8_dynamic_spearman_rho": 0.9976,
+    "pytorch_vs_int8_static_spearman_rho": 0.99083
+  },
+  "software_versions": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "transformers": "4.53.3",
+    "onnxruntime": "1.31.1"
+  },
+  "total_export_seconds": 23.85
+}
