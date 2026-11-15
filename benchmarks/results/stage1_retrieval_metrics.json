@@ -1,0 +1,66 @@
+[
+  {
+    "mode": "dense_only",
+    "num_queries": 120,
+    "recall_at_5": 0.8042,
+    "recall_at_10": 1.0,
+    "mrr_at_10": 0.8819,
+    "ndcg_at_10": 0.7936,
+    "latency_mean_ms": 46.75,
+    "latency_p50_ms": 41.44,
+    "latency_p95_ms": 75.42,
+    "by_category_ndcg_at_10": {
+      "exact_lexical": 0.7544,
+      "semantic_paraphrase": 0.8422,
+      "mixed_hybrid": 0.7842
+    }
+  },
+  {
+    "mode": "bm25_only",
+    "num_queries": 120,
+    "recall_at_5": 1.0,
+    "recall_at_10": 1.0,
+    "mrr_at_10": 1.0,
+    "ndcg_at_10": 0.9414,
+    "latency_mean_ms": 8.1,
+    "latency_p50_ms": 8.6,
+    "latency_p95_ms": 14.11,
+    "by_category_ndcg_at_10": {
+      "exact_lexical": 0.9252,
+      "semantic_paraphrase": 0.9289,
+      "mixed_hybrid": 0.9701
+    }
+  },
+  {
+    "mode": "hybrid_rrf",
+    "num_queries": 120,
+    "recall_at_5": 0.9583,
+    "recall_at_10": 1.0,
+    "mrr_at_10": 0.9667,
+    "ndcg_at_10": 0.8843,
+    "latency_mean_ms": 53.31,
+    "latency_p50_ms": 47.08,
+    "latency_p95_ms": 87.14,
+    "by_category_ndcg_at_10": {
+      "exact_lexical": 0.8582,
+      "semantic_paraphrase": 0.9036,
+      "mixed_hybrid": 0.8912
+    }
+  },
+  {
+    "mode": "hybrid_dbsf",
+    "num_queries": 120,
+    "recall_at_5": 0.9792,
+    "recall_at_10": 1.0,
+    "mrr_at_10": 0.9938,
+    "ndcg_at_10": 0.8803,
+    "latency_mean_ms": 47.93,
+    "latency_p50_ms": 42.82,
+    "latency_p95_ms": 77.8,
+    "by_category_ndcg_at_10": {
+      "exact_lexical": 0.8503,
+      "semantic_paraphrase": 0.9007,
+      "mixed_hybrid": 0.89
+    }
+  }
+]
