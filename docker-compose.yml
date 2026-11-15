@@ -1,0 +1,37 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.16.0
+    container_name: tensor-rag-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+
+  tensor-rag-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tensor-rag-api
+    depends_on:
+      - qdrant
+    ports:
+      - "8000:8000"
+    environment:
+      TENSOR_RAG_QDRANT_URL: "http://qdrant:6333"
+      TENSOR_RAG_RERANKER_BACKEND: "onnx_int8_dynamic"
+      TENSOR_RAG_CPU_POOL_MAX_WORKERS: "4"
+      TENSOR_RAG_ORT_INTRA_OP_THREADS: "2"
+    volumes:
+      - ./models:/app/models
+      - ./cache:/app/cache
+      - ./benchmarks/results:/app/benchmarks/results
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+    restart: unless-stopped
+
+volumes:
+  qdrant_storage:
