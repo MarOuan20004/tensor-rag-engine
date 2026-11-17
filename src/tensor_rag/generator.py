@@ -46,10 +46,11 @@ def build_grounded_prompt(
 ) -> tuple[str, str]:
     """Construct grounded system and user prompts with citation enforcement."""
     system_prompt = (
-        "You are a factual technical AI assistant. Answer the user query ONLY using the "
-        "provided context passages. Every factual claim MUST be followed by its exact source "
-        "marker such as [Doc 1] or [Doc 2]. Never invent citation numbers outside the provided "
-        f"list. If the passages do not contain the answer, reply with {ABSTAIN_MARKER}."
+        "You are a helpful, direct, and accurate AI assistant. Answer the user query smoothly, "
+        "concisely, and conversationally in 1 to 3 natural sentences, strictly based on the "
+        "provided context passages. Every factual statement MUST cite its source like [Doc 1] or [Doc 2]. "
+        "Never invent document numbers. Avoid repeating administrative prefixes like "
+        f"'Regulatory Code:' or 'Policy Code:'. If the context does not contain the answer, reply with {ABSTAIN_MARKER}."
     )
     context_blocks = [
         f"{c.citation_id} (id={c.doc_id}, score={c.rerank_score:.3f}) {c.title}: {c.excerpt}"
@@ -76,16 +77,20 @@ def verify_citations(
     if abstained:
         return [], True, True
 
-    matches = CITATION_PATTERN.findall(answer_text)
-    if not matches:
+    # Extract citation numbers from [Doc 1] or multi-citations like [Doc 1, Doc 2]
+    raw_indices: list[int] = []
+    for block in re.findall(r"\[Doc\s*([^\]]+)\]", answer_text, re.IGNORECASE):
+        for num in re.findall(r"\d+", block):
+            raw_indices.append(int(num))
+
+    if not raw_indices:
         return [], False, False
 
     cited_doc_ids: list[str] = []
     all_valid = True
     max_idx = len(citations)
 
-    for raw_num in matches:
-        idx = int(raw_num)
+    for idx in raw_indices:
         if 1 <= idx <= max_idx:
             doc_id = citations[idx - 1].doc_id
             if doc_id not in cited_doc_ids:
