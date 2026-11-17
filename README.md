@@ -4,14 +4,14 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Qdrant](https://img.shields.io/badge/Qdrant-v1.16-red.svg?logo=qdrant&logoColor=white)](https://qdrant.tech/)
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-INT8%20Quantized-blue.svg?logo=onnx&logoColor=white)](https://onnxruntime.ai/)
-[![Code Coverage](https://img.shields.io/badge/Coverage-83%25-brightgreen.svg)](https://github.com/marwanehajjy/tensor-rag-engine)
+[![Code Coverage](https://img.shields.io/badge/Coverage-83%25-brightgreen.svg)](https://github.com/MarOuan20004/tensor-rag-engine)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![Type Checked: Mypy](https://img.shields.io/badge/Type%20Checked-Mypy%20Strict-blue.svg)](https://mypy-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **High-Performance Two-Stage Hybrid Retrieval (Dense BGE + Sparse BM25 RRF), ONNX INT8 Cross-Encoder Re-Ranking, and Asynchronous SSE FastAPI Microservice on CPU.**
 
-**Author:** [Marwane Hajjy](https://github.com/marwanehajjy) (Grenoble INP - Ensimag & M2 AI UGA)  
+**Author:** [Marwane Hajjy](https://github.com/MarOuan20004) (Grenoble INP - Ensimag & M2 AI UGA)  
 **Domain:** Forward Deployed AI Engineering & Low-Latency Retrieval Systems
 
 ---

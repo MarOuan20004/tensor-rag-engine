@@ -174,6 +174,7 @@ def test_retrieval_in_memory_fallback_and_retrieve_and_rerank() -> None:
     cands, rerank_resp, r_ms = retriever.retrieve_and_rerank(
         query="vector search",
         reranker=reranker,
+        # pyrefly: ignore[bad-argument-type]
         mode="hybrid_rrf",
         candidates_k=2,
         final_top_k=2,

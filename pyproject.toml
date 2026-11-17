@@ -59,7 +59,7 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-per-file-ignores = { "src/tensor_rag/ui.py" = ["E501"] }
+per-file-ignores = { "src/tensor_rag/ui.py" = ["E501"], "scripts/generate_*.py" = ["E501"] }
 
 [tool.mypy]
 python_version = "3.12"

@@ -416,14 +416,14 @@ Ask any technical question or select an example prompt below!
         </div>
 
         <div class="suggestion-bar">
-            <div class="chip" onclick="askQuestion(this.innerText)">How does Qdrant Reciprocal Rank Fusion combine dense and sparse BM25 scores?</div>
-            <div class="chip" onclick="askQuestion(this.innerText)">Why execute ONNX Runtime session.run inside a ThreadPoolExecutor in FastAPI?</div>
-            <div class="chip" onclick="askQuestion(this.innerText)">How does INT8 dynamic quantization reduce P95 latency on Cross-Encoder models?</div>
-            <div class="chip" onclick="askQuestion(this.innerText)">What is the optimal intra_op_num_threads setting for ONNX Runtime on CPU?</div>
+            <div class="chip" onclick="askQuestion(this.innerText)">What are the exact dimensions for Ryanair free underseat bag?</div>
+            <div class="chip" onclick="askQuestion(this.innerText)">Can I bring my pet cat in the cabin on an Air France flight?</div>
+            <div class="chip" onclick="askQuestion(this.innerText)">How much compensation can I get under EU 261 if my flight is delayed by 4 hours?</div>
+            <div class="chip" onclick="askQuestion(this.innerText)">Do European tourists need a visa to visit Japan for 2 weeks?</div>
         </div>
 
         <div class="input-bar">
-            <input type="text" id="query-input" placeholder="Ask a technical question..." autocomplete="off">
+            <input type="text" id="query-input" placeholder="Ask about airline baggage, visas, EU 261 rights, or city guides..." autocomplete="off">
             <button id="send-btn" onclick="submitQuery()">
                 <span>Send</span>
                 <span>→</span>

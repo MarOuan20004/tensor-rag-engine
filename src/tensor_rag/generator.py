@@ -133,9 +133,9 @@ class GroundedLLMGenerator:
         # Confidence abstention on out-of-domain queries
         if top1.rerank_score < DEFAULT_RELEVANCE_THRESHOLD:
             abstain_msg = (
-                f"The knowledge base does not contain sufficiently relevant documentation "
-                f"to answer this question (Cross-Encoder confidence score: {top1.rerank_score:.2f} "
-                f"< threshold {DEFAULT_RELEVANCE_THRESHOLD:.1f})."
+                f"{ABSTAIN_MARKER}: The knowledge base does not contain relevant "
+                f"documentation to answer this question (confidence score: "
+                f"{top1.rerank_score:.2f} < threshold {DEFAULT_RELEVANCE_THRESHOLD:.1f})."
             )
             for word in abstain_msg.split(" "):
                 await asyncio.sleep(0)
