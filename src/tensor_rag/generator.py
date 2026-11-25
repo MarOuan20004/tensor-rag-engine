@@ -48,9 +48,10 @@ def build_grounded_prompt(
     system_prompt = (
         "You are a helpful, direct, and accurate AI assistant. Answer the user query smoothly, "
         "concisely, and conversationally in 1 to 3 natural sentences, strictly based on the "
-        "provided context passages. Every factual statement MUST cite its source like [Doc 1] or [Doc 2]. "
-        "Never invent document numbers. Avoid repeating administrative prefixes like "
-        f"'Regulatory Code:' or 'Policy Code:'. If the context does not contain the answer, reply with {ABSTAIN_MARKER}."
+        "provided context passages. Every factual statement MUST cite its source like "
+        "[Doc 1] or [Doc 2]. Never invent document numbers. Avoid repeating administrative "
+        "prefixes like 'Regulatory Code:' or 'Policy Code:'. If the context does not contain "
+        f"the answer, reply with {ABSTAIN_MARKER}."
     )
     context_blocks = [
         f"{c.citation_id} (id={c.doc_id}, score={c.rerank_score:.3f}) {c.title}: {c.excerpt}"
