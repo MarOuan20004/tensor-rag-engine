@@ -13,6 +13,7 @@ import httpx
 import numpy as np
 import pytest
 
+from tensor_rag import __version__
 from tensor_rag.api import EngineRuntimeState, create_app
 from tensor_rag.config import settings
 from tensor_rag.generator import GroundedLLMGenerator, verify_citations
@@ -169,7 +170,7 @@ async def test_sync_query_endpoint_and_validation_errors() -> None:
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             h_resp = await client.get("/health")
             assert h_resp.status_code == 200
-            assert h_resp.json()["version"] == "1.0.0"
+            assert h_resp.json()["version"] == __version__
 
             bad_resp = await client.post("/v1/query", json={"query": "a", "top_k": 0})
             assert bad_resp.status_code == 422

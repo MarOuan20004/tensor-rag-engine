@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 
+from tensor_rag import __version__
 from tensor_rag.config import TensorRAGSettings, settings
 from tensor_rag.generator import (
     GroundedLLMGenerator,
@@ -234,7 +235,7 @@ def create_app(
 
     app = FastAPI(
         title="TensorRAG-Engine API",
-        version="1.0.0",
+        version=__version__,
         description=(
             "Low-Latency Hybrid Search (Qdrant Dense + BM25 RRF) & ONNX Runtime INT8 "
             "Cross-Encoder Re-ranking Microservice with Server-Sent Events (SSE)."
@@ -260,7 +261,7 @@ def create_app(
 
         return HealthResponse(
             status="ok" if qdrant_ok else "degraded",
-            version="1.0.0",
+            version=__version__,
             qdrant_connected=qdrant_ok,
             active_reranker_backend=state.default_reranker.backend.backend_name,
             cpu_pool_workers=state.cfg.cpu_pool_max_workers,

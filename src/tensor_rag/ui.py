@@ -407,7 +407,7 @@ CHAT_HTML = """<!DOCTYPE html>
         <div class="chat-box" id="chat-box">
             <div class="message assistant">
                 <div class="bubble">
-Hello! Welcome to <strong>TensorRAG-Engine v1.0</strong>.
+Hello! Welcome to <strong>TensorRAG-Engine v0.2.0</strong>.
 I combine hybrid search in <strong>Qdrant (Dense BGE-Small + Sparse BM25 RRF)</strong> and <strong>ONNX Runtime INT8 Cross-Encoder</strong> re-ranking on CPU.
 
 Ask any technical question or select an example prompt below!
