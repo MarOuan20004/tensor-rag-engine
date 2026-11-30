@@ -29,7 +29,7 @@ We adopt an optimized reranking architecture combining:
 
 ## 4. Consequences and Trade-offs
 - **Measured Improvements:**
-  - **Memory & Storage Reduction:** ~3.9x compression (86.8 MB FP32 $\rightarrow$ 56.1 MB INT8).
+  - **Memory & Storage Reduction:** ~35% disk size reduction (~1.55x smaller: 86.8 MB FP32 $\rightarrow$ 56.1 MB INT8).
   - **Numerical Parity:** PyTorch FP32 vs ONNX FP32 absolute logit difference strictly below $10^{-4}$ ($< 10^{-5}$ observed).
   - **Ranking Fidelity:** Spearman rank correlation $\bar{\rho} = 0.9872 > 0.95$ and zero NDCG@10 loss ($\Delta\text{NDCG}@10 = 0.0$ pt).
   - **CPU Latency Reduction:** P50 latency reduced by **40.0%** (1752.7 ms $\rightarrow$ 1051.5 ms) and P95 latency reduced by **33.5%**.

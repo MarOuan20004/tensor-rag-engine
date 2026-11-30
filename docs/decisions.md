@@ -24,7 +24,7 @@ This registry documents key architectural decisions made during the design and d
 - **Context:** Rescoring 30-50 candidate passages with `cross-encoder/ms-marco-MiniLM-L-6-v2` in PyTorch FP32 is the dominant CPU bottleneck (P95 latency > 1900 ms) before the first token can be emitted.
 - **Decision:** Export model to ONNX Runtime with `GraphOptimizationLevel.ORT_ENABLE_ALL`, apply dynamic INT8 quantization (`MatMulInteger`) as the default production backend (with static QDQ calibration available for VNNI-enabled CPUs), and sort candidate pairs by token length prior to mini-batching.
 - **Consequences:**
-  - Reduces disk and memory footprint from 86.8 MB to 56.1 MB (~3.9x compression).
+  - Reduces disk footprint from 86.8 MB to 56.1 MB (~35% reduction, ~1.55x smaller).
   - Reduces P50 latency by **40.0%** (1752.7 ms -> 1051.5 ms) and P95 latency by **33.5%** on CPU.
   - Preserves ranking fidelity: Spearman rank correlation $\bar{\rho} = 0.9872 > 0.95$ and zero NDCG@10 degradation ($\Delta\text{NDCG}@10 = 0.0$ pt).
   - Eliminates redundant attention FLOPs on padding tokens via length sorting.

@@ -56,8 +56,8 @@ DEFAULT_FALLBACK_CORPUS: list[DocumentChunk] = [
         title="Server-Sent Events (SSE) and Retrieval TTFT Decomposition",
         text=(
             "The POST /v1/query/stream endpoint emits a structured SSE citations event immediately "
-            "after hybrid retrieval and ONNX INT8 reranking complete, achieving sub-80 ms "
-            "Retrieval TTFT on CPU before streaming generated LLM tokens."
+            "after Stage 1 retrieval and ONNX INT8 reranking complete (before response token "
+            "streaming begins)."
         ),
         metadata={"category": "streaming", "protocol": "sse"},
     ),
