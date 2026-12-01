@@ -694,10 +694,10 @@ The engine was transitioned from synthetic MLOps data to a comprehensive, univer
 
 ## 12. Conclusion & Architectural Summary
 
-`TensorRAG-Engine` demonstrates that production-grade RAG systems do not require complex GPU clusters or fragile vector chains. By combining:
+`TensorRAG-Engine` demonstrates a modular CPU-only two-stage RAG microservice without GPU clusters. By combining:
 1. **Server-side hybrid fusion (Qdrant Dense + BM25 RRF)** to capture both semantic intent and exact keywords,
-2. **ONNX Runtime INT8 dynamic quantization** to deliver 2.7x faster Cross-Encoder reranking on commodity CPUs,
-3. **AsyncIO event loop thread-pool offloading** to maintain zero-jitter SSE streaming under concurrent load, and
-4. **Strict groundedness guardrails** enforcing deterministic citation verification and confidence-based abstention,
+2. **ONNX Runtime INT8 dynamic quantization** to accelerate Cross-Encoder reranking on CPU,
+3. **AsyncIO event loop thread-pool offloading** to keep SSE streaming non-blocking under concurrent load, and
+4. **Groundedness guardrails** with deterministic citation verification, confidence-based abstention, an extractive default mode, and an optional OpenAI-compatible LLM streaming path,
 
-the system achieves sub-80 ms Retrieval TTFT, 97.5% Hit@10 retrieval quality, and absolute factual reliability in real-world deployment.
+the system reduces CPU reranking latency relative to PyTorch FP32 while preserving ranking order (see `benchmarks/results/latest.json` and `benchmarks/results/reranker_bench.json` for exact measured latency and parity metrics).

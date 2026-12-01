@@ -1,12 +1,12 @@
 # TensorRAG-Engine
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Qdrant](https://img.shields.io/badge/Qdrant-v1.16-red.svg?logo=qdrant&logoColor=white)](https://qdrant.tech/)
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-INT8%20Quantized-blue.svg?logo=onnx&logoColor=white)](https://onnxruntime.ai/)
-[![Code Coverage](https://img.shields.io/badge/Coverage-83%25-brightgreen.svg)](https://github.com/MarOuan20004/tensor-rag-engine)
+[![CI](https://github.com/MarOuan20004/tensor-rag-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/MarOuan20004/tensor-rag-engine/actions/workflows/ci.yml)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![Type Checked: Mypy](https://img.shields.io/badge/Type%20Checked-Mypy%20Strict-blue.svg)](https://mypy-lang.org/)
+[![Type Checked: Mypy](https://img.shields.io/badge/Type%20Checked-Mypy-blue.svg)](https://mypy-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **High-Performance Two-Stage Hybrid Retrieval (Dense BGE + Sparse BM25 RRF), ONNX INT8 Cross-Encoder Re-Ranking, and Asynchronous SSE FastAPI Microservice on CPU.**
@@ -18,7 +18,11 @@
 
 ## 🚀 Overview & Key Highlights
 
-TensorRAG-Engine is a modular, production-grade Two-Stage Retrieval-Augmented Generation (RAG) microservice engineered to deliver sub-80 ms Retrieval Time-to-First-Token (TTFT) and high semantic precision entirely on standard CPU hardware without GPU dependencies.
+TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking microservice built to run entirely on standard CPU hardware without GPU dependencies (see [Benchmark Results](#-benchmark-results) for measured latency).
+
+**Generation modes:**
+- **Default (`deterministic_extractive`):** No external LLM call — constructs a deterministic answer from the top reranked passages with `[Doc i]` citations and streams words over SSE.
+- **Optional LLM (`openai_compatible`):** Streams tokens from an OpenAI-compatible API (Ollama, vLLM, etc.) configured via `.env` (see `.env.example`), with automatic fallback to extractive mode on error.
 
 ```
                                   TENSORRAG-ENGINE ARCHITECTURE
@@ -52,10 +56,10 @@ TensorRAG-Engine is a modular, production-grade Two-Stage Retrieval-Augmented Ge
                                       | Top-5 Verified Candidates
                                       v
    +--------------------------------------------------------------------------+
-   | PRODUCTION ASYNC ASGI MICROSERVICE & REAL-TIME SSE STREAMING             |
+   | ASYNC ASGI MICROSERVICE & REAL-TIME SSE STREAMING                          |
    |                                                                          |
    |   • Event 1 (event: citations): Emits verified citations upfront (TTFT)  |
-   |   • Event 2 (event: token): Streams generated response tokens            |
+   |   • Event 2 (event: token): Streams extractive or optional LLM tokens    |
    |   • Event 3 (event: done): Latency breakdown & deterministic citation audit|
    |   • Interactive Web UI: Glassmorphism live inspector at http://localhost:8000/
    +--------------------------------------------------------------------------+
@@ -94,6 +98,11 @@ Tested across 60 technical queries with 50 candidates per query:
 
 ## 🛠️ Quick Start
 
+### 0. Prerequisites & Environment Configuration
+> **Important for fresh clones:** Binary `*.onnx` weights are excluded by `.gitignore`. You must run `make quantize` (step 4) before `make serve` to download `cross-encoder/ms-marco-MiniLM-L-6-v2` from Hugging Face and export ONNX FP32/INT8 weights locally (otherwise the server falls back to `pytorch_fp32` or the built-in lexical fallback).
+>
+> To enable optional LLM generation (e.g. Ollama `qwen2.5:1.5b-instruct`), copy `.env.example` to `.env` and set `TENSOR_RAG_LLM_PROVIDER=openai_compatible`.
+
 ### 1. Setup Virtual Environment
 ```bash
 python3 -m venv .venv
@@ -104,14 +113,14 @@ make install
 ### 2. Start Qdrant Vector Database
 ```bash
 make up
-# Launches Qdrant v1.16 with health checks on port 6333
+# Launches Qdrant v1.16 on port 6333
 ```
 
-### 3. Generate Benchmark Corpus & Ingest
+### 3. Generate Demo Corpus & Ingest
 ```bash
 make corpus
 make ingest
-# Indexes 180 dense vectors (384d) and sparse BM25 token weights
+# Indexes 120 dense vectors (384d) and sparse BM25 token weights
 ```
 
 ### 4. Quantize Cross-Encoder Models
@@ -159,7 +168,7 @@ curl -N -X POST http://localhost:8000/v1/query/stream \
 ## 🧪 Automated Testing & Code Quality
 
 ```bash
-# Unit and integration test suite with coverage enforcement (>= 80%)
+# Unit tests with coverage enforcement (>= 80%, excluding @pytest.mark.integration)
 make test
 
 # Numerical parity validation (PyTorch FP32 vs ONNX FP32 vs INT8 Spearman)
@@ -168,7 +177,7 @@ make test-parity
 # Full test suite
 make test-all
 
-# Linting and strict static type checking
+# Linting and static type checking
 make lint
 ```
 
@@ -186,8 +195,8 @@ tensor-rag-engine/
 │   │   └── latest.json
 │   └── run_latency_bench.py         # Concurrent load & P50/P95/P99 latency benchmark
 ├── data/
-│   ├── corpus.jsonl                 # 180 technical documents (stratified + distractors)
-│   └── queries.jsonl                # 120 annotated queries (lexical, semantic, mixed)
+│   ├── corpus.jsonl                 # 120 Travel & Airlines demo documents
+│   └── queries.jsonl                # 60 annotated queries (lexical, semantic, mixed)
 ├── docs/
 │   ├── decisions.md                 # Architecture Decision Records (ADR) Registry
 │   ├── ADR-001-hybrid-fusion-rrf.md # Decision Record: Hybrid RRF Fusion
@@ -220,7 +229,7 @@ tensor-rag-engine/
 │   ├── test_reranker.py             # Fast unit tests for cross-encoder reranking
 │   └── test_retrieval.py            # Hybrid search unit & integration tests
 ├── docker-compose.yml               # Containerized deployment for Qdrant and FastAPI
-├── Dockerfile                       # Multi-stage production container build
+├── Dockerfile                       # Single-stage dev/demo container build (hardening planned)
 ├── Makefile                         # End-to-end lifecycle automation
 ├── pyproject.toml                   # Project metadata, dependencies, and lint rules
 └── README.md
