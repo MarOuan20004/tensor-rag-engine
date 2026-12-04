@@ -1,4 +1,4 @@
-.PHONY: install up down corpus ingest eval test test-unit test-parity quantize benchmark benchmark-reranker serve demo chat docker-up lint clean
+.PHONY: install up down corpus ingest eval test test-all test-unit test-parity quantize benchmark benchmark-reranker serve demo chat docker-up lint clean
 
 VENV_BIN ?= $(shell if [ -d .venv/bin ]; then echo .venv/bin/; fi)
 PYTHON ?= $(VENV_BIN)python3
@@ -64,7 +64,7 @@ benchmark-reranker:
 		--backends pytorch_fp32 onnx_fp32 onnx_int8_dynamic onnx_int8_static \
 		--num-queries 60 \
 		--warmup 10 \
-		--candidates 50 \
+		--candidates 30 \
 		--batch-size 16 \
 		--max-length 256
 
@@ -74,7 +74,7 @@ serve:
 demo:
 	curl -N -X POST http://localhost:8000/v1/query/stream \
 		-H "Content-Type: application/json" \
-		-d '{"query": "How does Qdrant Reciprocal Rank Fusion combine dense and sparse BM25 vectors?", "retrieval_mode": "hybrid_rrf", "candidates_k": 30, "top_k": 3}'
+		-d '{"query": "How does Qdrant Reciprocal Rank Fusion combine dense and sparse BM25 vectors?", "retrieval_mode": "hybrid_rrf", "candidates_k": 30, "top_k": 4}'
 
 chat:
 	$(PYTHON) scripts/chat.py
