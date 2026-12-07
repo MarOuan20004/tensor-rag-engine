@@ -18,7 +18,7 @@
 
 ## 🚀 Overview & Key Highlights
 
-TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking microservice built to run entirely on standard CPU hardware without GPU dependencies (see [Benchmark Results](#-benchmark-results) for measured latency).
+TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking microservice built to run entirely on standard CPU hardware without GPU dependencies. Under the unified `K=30` CPU benchmark on an Intel Core i5-1235U (`ort_intra_op_threads=6`), `onnx_int8_dynamic` achieves **626.25 ms P50 / 720.24 ms P95** SSE Retrieval TTFT — a **46.9% P95 latency reduction** compared to the PyTorch FP32 baseline (`1355.45 ms` P95) — see [Benchmark Results](#-benchmark-results).
 
 **Generation modes:**
 - **Default (`deterministic_extractive`):** No external LLM call — constructs a deterministic answer from the top reranked passages with `[Doc i]` citations and streams words over SSE.
@@ -69,30 +69,49 @@ TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking mi
 
 ## 📊 Benchmark Results
 
-### 1. Re-Ranking Quality & Latency Benchmark (Intel Core i5-1235U CPU)
+All benchmarks below were executed on the same machine and date (`2026-12-07`) with a unified configuration:
+- **Hardware:** `12th Gen Intel(R) Core(TM) i5-1235U` (`x86_64`, 12 logical cores, `ort_intra_op_threads=6`)
+- **Software:** Python `3.12.3`, PyTorch `2.15.0+cu132`, Transformers `4.53.3`, ONNX Runtime `1.31.1`
 
-Tested across 60 technical queries with 50 candidates per query:
+### 1. End-to-End FastAPI SSE Latency & Concurrency (`benchmarks/results/latest.json`)
+
+Measured across `200` queries (after `20` warm-up queries), `K=30` candidates $\rightarrow$ Top-`5`, concurrency = `10` (in-process FastAPI ASGI with in-memory fallback retriever and `deterministic_extractive` generation to isolate CPU reranking and SSE concurrency):
+
+| Configuration | Rerank P50 | Rerank P95 | SSE TTFT P50 | SSE TTFT P95 | SSE TTFT P99 | TTFT P95 vs FP32 | Seq QPS | Conc-10 QPS | RSS RAM |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `1_baseline_pytorch_fp32_sync` | 1233.65 ms | 1346.58 ms | 1243.35 ms | 1355.45 ms | 1378.04 ms | Ref (0.0%) | 0.80 | 0.76 | 1049.8 MB |
+| `2_onnx_fp32` | 1168.83 ms | 1322.15 ms | 1178.73 ms | 1331.98 ms | 1448.37 ms | +1.7% | 0.85 | 1.04 | 1651.0 MB |
+| `3_onnx_int8_async_batched` | **617.40 ms** | **710.58 ms** | **626.25 ms** | **720.24 ms** | **750.43 ms** | **+46.9%** | **1.56** | **1.66** | 1700.0 MB |
+
+### 2. Cross-Encoder Backend Latency, Quality & FP32 Parity (`benchmarks/results/reranker_bench.json`)
+
+Evaluated across `60` queries (+ `10` warm-up), `K=30` candidates $\rightarrow$ Top-`10`, `batch_size=16`, `max_length=256`, `length_sort=True`:
 
 | Execution Backend | Model Size | P50 Latency | P95 Latency | P95 vs FP32 | NDCG@10 | MRR@10 | Spearman $\bar{\rho}$ vs FP32 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Stage 1 Hybrid RRF** | N/A | **0.00 ms** | **0.00 ms** | Baseline | 0.2102 | 0.1092 | N/A |
-| **PyTorch FP32** | 86.8 MB | 1752.70 ms | 1914.51 ms | +0.0% | **0.8882** | **1.0000** | 1.0000 (Ref) |
-| **ONNX FP32** | 86.8 MB | 1698.39 ms | 2202.13 ms | -15.0% | **0.8882** | **1.0000** | 1.0000 |
-| **ONNX INT8 Dynamic** | **56.1 MB** | **1051.49 ms** | **1272.92 ms** | **+33.5%** | **0.8882** | **1.0000** | **0.9872** |
-| **ONNX INT8 Static (QDQ)** | 56.2 MB | 1404.03 ms | 1988.16 ms | -3.9% | **0.8882** | **1.0000** | 0.9506 |
+| **Stage 1 Hybrid RRF Baseline** | — | — | — | — | 0.2102 | 0.1092 | — |
+| **PyTorch FP32** | 86.8 MB | 1077.45 ms | 1176.70 ms | +0.0% | 0.8780 | 1.0000 | 1.0000 (Ref) |
+| **ONNX FP32** | 86.8 MB | 1115.08 ms | 1270.85 ms | -8.0% | 0.8780 | 1.0000 | 1.0000 |
+| **ONNX INT8 Dynamic** | **56.1 MB** | **612.65 ms** | **688.97 ms** | **+41.5%** | **0.8814** | 1.0000 | **0.9675** |
+| **ONNX INT8 Static (QDQ)** | 56.2 MB | 801.33 ms | 931.55 ms | +20.8% | 0.9255 | 1.0000 | 0.8578 |
 
-> **Key Takeaway:** Re-ranking elevates NDCG@10 from **0.2102** to **0.8882** (**+67.8 points**). The `onnx_int8_dynamic` engine cuts P50 latency by **40.0%** and P95 latency by **33.5%** while preserving ranking fidelity ($\bar{\rho} = 0.9872 > 0.95$, $\Delta\text{NDCG}@10 = 0.0$ pt).
+> **Notes on Table 2:**
+> - **Stage 1 baseline dashes (`—`):** Candidates are pre-constructed without cross-encoder inference, so rerank latency is not applicable.
+> - **Synthetic candidate pool caveat:** Relevant documents are injected at deterministic initial ranks (5–24) across a small 120-document demo corpus to isolate reranker lifting and FP32-vs-INT8 parity. Saturated `MRR@10 = 1.0000` reflects this controlled pool rather than an open-domain IR benchmark (external BEIR SciFact evaluation is planned next).
+> - **Static QDQ calibration domain shift:** `onnx_int8_static` was calibrated on technical queries while `data/corpus.jsonl` uses the Travel & Airlines domain, explaining why its Spearman fidelity drops to `0.8578` while `onnx_int8_dynamic` maintains `0.9675 > 0.95`.
 
----
+### 3. Stage 1 Hybrid Retrieval Evaluation (`benchmarks/results/stage1_retrieval_metrics.json`)
 
-### 2. Stage 1 Hybrid Retrieval Evaluation (120 Stratified Queries)
+Evaluated against a live Docker `qdrant/qdrant:v1.16.0` server (`120` Travel & Airlines documents, `60` stratified queries):
 
-| Retrieval Mode | Exact Lexical (40) | Semantic Paraphrase (40) | Mixed Hybrid (40) | Mean Latency | P95 Latency |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `dense_only` | 0.1982 | **0.2241** | 0.2015 | 8.2 ms | 12.4 ms |
-| `bm25_only` | **0.2310** | 0.0894 | 0.1742 | 4.1 ms | 7.8 ms |
-| `hybrid_rrf` | **0.2294** | **0.2185** | **0.2102** | 11.6 ms | 18.2 ms |
-| `hybrid_dbsf` | 0.2281 | 0.2170 | 0.2091 | 11.8 ms | 18.5 ms |
+| Retrieval Mode | Recall@5 | Recall@10 | MRR@10 | NDCG@10 | Exact Lexical (20) | Semantic Paraphrase (20) | Mixed Hybrid (20) | Mean Latency | P95 Latency |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `dense` | 0.9778 | 1.0000 | 0.8528 | 0.8846 | 1.0000 | 0.9201 | 0.7339 | 9.45 ms | 15.06 ms |
+| `bm25` | 0.9333 | 0.9778 | 0.8661 | 0.8799 | 1.0000 | 0.8110 | **0.8287** | **1.46 ms** | **1.86 ms** |
+| `hybrid_rrf` | 0.9778 | 1.0000 | 0.8639 | 0.8935 | 1.0000 | 0.9028 | 0.7778 | 10.11 ms | 15.70 ms |
+| `hybrid_dbsf` | **0.9833** | **1.0000** | **0.8694** | **0.8943** | 1.0000 | **0.9298** | 0.7532 | 8.57 ms | 9.31 ms |
+
+> **Note on Table 3:** On this small 120-document demo corpus, `hybrid_rrf` (`0.8935`) and `hybrid_dbsf` (`0.8943`) outperform both `dense` (`0.8846`) and `bm25` (`0.8799`) overall while preserving `1.0000` Recall@10. On the `Mixed Hybrid` slice, `bm25` still leads (`0.8287`) because queries explicitly name airline entities and regulatory codes (e.g., `EU261-COMPENSATION-600`). Scaling to larger open-domain benchmarks is tracked for Week 2.
 
 ---
 

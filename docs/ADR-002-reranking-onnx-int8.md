@@ -28,9 +28,9 @@ We adopt an optimized reranking architecture combining:
 6. **Thread-Safe Session Caching:** Reuse pre-initialized ONNX sessions to avoid per-query session construction overhead.
 
 ## 4. Consequences and Trade-offs
-- **Measured Improvements:**
+- **Measured Improvements (`K=30`, `ort_intra_op_threads=6`, Intel Core i5-1235U, `2026-12-07`):**
   - **Memory & Storage Reduction:** ~35% disk size reduction (~1.55x smaller: 86.8 MB FP32 $\rightarrow$ 56.1 MB INT8).
   - **Numerical Parity:** PyTorch FP32 vs ONNX FP32 absolute logit difference strictly below $10^{-4}$ ($< 10^{-5}$ observed).
-  - **Ranking Fidelity:** Spearman rank correlation $\bar{\rho} = 0.9872 > 0.95$ and zero NDCG@10 loss ($\Delta\text{NDCG}@10 = 0.0$ pt).
-  - **CPU Latency Reduction:** P50 latency reduced by **40.0%** (1752.7 ms $\rightarrow$ 1051.5 ms) and P95 latency reduced by **33.5%**.
+  - **Ranking Fidelity (`onnx_int8_dynamic`):** Spearman rank correlation $\bar{\rho} = 0.9675 > 0.95$ and zero NDCG@10 degradation ($\Delta\text{NDCG}@10 = +0.34$ pt on the 60-query demo benchmark).
+  - **CPU Latency Reduction (`onnx_int8_dynamic`):** Isolated reranker P50 latency reduced by **43.1%** (`1077.45 ms` $\rightarrow$ `612.65 ms`) and P95 latency reduced by **41.5%** (`1176.70 ms` $\rightarrow$ `688.97 ms`); end-to-end SSE Retrieval TTFT P95 reduced by **46.9%** (`1355.45 ms` $\rightarrow$ `720.24 ms`).
   - **Asynchronous Isolation:** `CrossEncoderReranker` is cleanly decoupled and executed inside FastAPI's dedicated `ThreadPoolExecutor`.
