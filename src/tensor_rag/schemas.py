@@ -313,3 +313,18 @@ class BenchmarkQuery(BaseModel):
     category: QueryCategory
     relevant_doc_ids: list[str]
     target_rank_max: int = 5
+
+
+class RetrievalMetricsSummary(BaseModel):
+    """Aggregated Stage 1 retrieval quality and latency metrics for one RetrievalMode."""
+
+    mode: RetrievalMode
+    num_queries: int
+    recall_at_5: float
+    recall_at_10: float
+    mrr_at_10: float
+    ndcg_at_10: float
+    latency_mean_ms: float
+    latency_p50_ms: float
+    latency_p95_ms: float
+    by_category_ndcg_at_10: dict[str, float] = Field(default_factory=dict)

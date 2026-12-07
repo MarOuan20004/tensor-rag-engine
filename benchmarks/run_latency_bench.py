@@ -34,6 +34,7 @@ import psutil
 import torch
 import transformers
 
+from tensor_rag import __version__
 from tensor_rag.api import EngineRuntimeState, create_app
 from tensor_rag.config import settings
 from tensor_rag.generator import GroundedLLMGenerator
@@ -46,6 +47,19 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)-8s | %(message)s",
 )
 logger = logging.getLogger("run_latency_bench")
+
+
+def get_cpu_description() -> str:
+    """Return host CPU model string from /proc/cpuinfo or platform fallback."""
+    try:
+        cpuinfo = Path("/proc/cpuinfo")
+        if cpuinfo.is_file():
+            for line in cpuinfo.read_text(encoding="utf-8").splitlines():
+                if "model name" in line.lower():
+                    return line.split(":", 1)[1].strip()
+    except Exception:
+        pass
+    return platform.processor() or platform.machine()
 
 
 def build_expanded_corpus(target_size: int = 30) -> list[DocumentChunk]:
@@ -158,6 +172,7 @@ async def benchmark_single_configuration(
             "reranker_top_k": top_k,
             "cpu_pool_max_workers": pool_workers,
             "enable_query_cache": False,
+            "llm_provider": "deterministic_extractive",
         }
     )
 
@@ -319,7 +334,7 @@ def generate_markdown_summary(report: dict[str, Any]) -> str:
     )
 
     lines = [
-        "# TensorRAG-Engine v1.0 - Latency & SSE TTFT Benchmark Report",
+        f"# TensorRAG-Engine v{__version__} - Latency & SSE TTFT Benchmark Report",
         "",
         f"- **Date (UTC)** : `{report['timestamp_utc']}`",
         hw_desc,
@@ -376,6 +391,15 @@ def generate_markdown_summary(report: dict[str, Any]) -> str:
             f"{c['end_to_end_stream']['p95_ms']:.2f} |"
         )
         lines.append(t2_line)
+
+    lines.extend(
+        [
+            "",
+            "> **Protocol Note:** This harness executes FastAPI ASGI in-process using the "
+            "in-memory fallback retriever (`load_embedders=False`) to isolate CPU cross-encoder "
+            "reranking and async SSE concurrency overhead without external network jitter.",
+        ]
+    )
 
     return "\n".join(lines) + "\n"
 
@@ -450,7 +474,7 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
     report: dict[str, Any] = {
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "hardware": {
-            "cpu": platform.processor() or platform.machine(),
+            "cpu": get_cpu_description(),
             "logical_cores": os.cpu_count(),
             "ort_intra_op_threads": settings.ort_intra_op_threads,
         },

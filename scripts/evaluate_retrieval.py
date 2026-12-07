@@ -1,17 +1,34 @@
 """Automated Information Retrieval benchmark comparing Dense, BM25, Hybrid RRF, and DBSF."""
 
+import argparse
 import json
 import math
+import platform
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
 from qdrant_client import QdrantClient
 
 from tensor_rag.config import settings
+from tensor_rag.ingestion import HybridIngestor, load_corpus_jsonl
 from tensor_rag.retrieval import HybridRetriever
 from tensor_rag.schemas import BenchmarkQuery, RetrievalMetricsSummary, RetrievalMode
+
+
+def get_cpu_description() -> str:
+    """Return host CPU model string from /proc/cpuinfo or platform fallback."""
+    try:
+        cpuinfo = Path("/proc/cpuinfo")
+        if cpuinfo.is_file():
+            for line in cpuinfo.read_text(encoding="utf-8").splitlines():
+                if "model name" in line.lower():
+                    return line.split(":", 1)[1].strip()
+    except Exception:
+        pass
+    return platform.processor() or platform.machine()
 
 
 def load_queries_jsonl(queries_path: Path) -> list[BenchmarkQuery]:
@@ -114,12 +131,24 @@ def evaluate_mode(
     )
 
 
-def format_markdown_report(summaries: list[RetrievalMetricsSummary]) -> str:
+def format_markdown_report(
+    summaries: list[RetrievalMetricsSummary],
+    category_counts: dict[str, int],
+    qdrant_mode: str,
+) -> str:
     """Format benchmark summaries into a clean Markdown report."""
+    total_queries = summaries[0].num_queries if summaries else 0
+    lex_n = category_counts.get("exact_lexical", 0)
+    sem_n = category_counts.get("semantic_paraphrase", 0)
+    mix_n = category_counts.get("mixed_hybrid", 0)
     lines = [
         "# TensorRAG-Engine - Stage 1 Hybrid Retrieval Benchmark Report",
         "",
-        "## 1. Global Retrieval Quality & Latency (120 Queries)",
+        f"- **Date (UTC)** : `{datetime.now(UTC).isoformat()}`",
+        f"- **CPU** : `{get_cpu_description()}` | Python `{platform.python_version()}`",
+        f"- **Qdrant Mode** : `{qdrant_mode}`",
+        "",
+        f"## 1. Global Retrieval Quality & Latency ({total_queries} Queries)",
         "",
         "| Mode | Recall@5 | Recall@10 | MRR@10 | NDCG@10 | Mean (ms) | P50 (ms) | P95 (ms) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -136,7 +165,8 @@ def format_markdown_report(summaries: list[RetrievalMetricsSummary]) -> str:
             "",
             "## 2. Stratified NDCG@10 by Query Category",
             "",
-            "| Mode | Exact Lexical (40) | Semantic Paraphrase (40) | Mixed Hybrid (40) |",
+            f"| Mode | Exact Lexical ({lex_n}) | Semantic Paraphrase ({sem_n}) "
+            f"| Mixed Hybrid ({mix_n}) |",
             "| :--- | :---: | :---: | :---: |",
         ]
     )
@@ -149,17 +179,45 @@ def format_markdown_report(summaries: list[RetrievalMetricsSummary]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Stage 1 Hybrid Retrieval benchmark.")
+    parser.add_argument(
+        "--in-memory",
+        action="store_true",
+        help="Use ephemeral QdrantClient(location=':memory:') and ingest corpus.jsonl locally.",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
     """Execute the full Stage 1 retrieval benchmark across all 4 retrieval modes."""
+    args = parse_args()
     queries = load_queries_jsonl(settings.queries_path)
-    client = QdrantClient(
-        host=settings.qdrant_host,
-        port=settings.qdrant_port,
-        grpc_port=settings.qdrant_grpc_port,
-        prefer_grpc=settings.qdrant_prefer_grpc,
-        check_compatibility=False,
-    )
-    retriever = HybridRetriever(client=client, cfg=settings)
+    category_counts = Counter(q.category.value for q in queries)
+
+    if args.in_memory:
+        qdrant_mode = "in_memory"
+        client = QdrantClient(location=":memory:")
+        ingestor = HybridIngestor(client=client, cfg=settings)
+        ingestor.recreate_hybrid_collection()
+        chunks = load_corpus_jsonl(settings.corpus_path)
+        ingestor.index_documents(chunks)
+        retriever = HybridRetriever(
+            client=client,
+            cfg=settings,
+            dense_embedder=ingestor.dense_embedder,
+            sparse_embedder=ingestor.sparse_embedder,
+        )
+    else:
+        qdrant_mode = "docker_server"
+        client = QdrantClient(
+            host=settings.qdrant_host,
+            port=settings.qdrant_port,
+            grpc_port=settings.qdrant_grpc_port,
+            prefer_grpc=settings.qdrant_prefer_grpc,
+            check_compatibility=False,
+        )
+        retriever = HybridRetriever(client=client, cfg=settings)
 
     modes = [
         RetrievalMode.DENSE_ONLY,
@@ -181,7 +239,9 @@ def main() -> None:
     with json_path.open("w", encoding="utf-8") as f:
         json.dump([s.model_dump(mode="json") for s in summaries], f, indent=2)
 
-    md_report = format_markdown_report(summaries)
+    md_report = format_markdown_report(
+        summaries, category_counts=dict(category_counts), qdrant_mode=qdrant_mode
+    )
     md_path.write_text(md_report, encoding="utf-8")
 
     print("\n" + md_report)

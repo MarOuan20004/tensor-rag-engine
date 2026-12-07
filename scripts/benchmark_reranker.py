@@ -361,7 +361,7 @@ def run_benchmark(
     backends: list[str],
     num_queries: int = 60,
     warmup_queries: int = 10,
-    candidates_per_query: int = 50,
+    candidates_per_query: int = 30,
     batch_size: int = 16,
     max_length: int = 256,
     top_k: int = 10,
@@ -397,14 +397,14 @@ def run_benchmark(
     results_by_backend: dict[str, Any] = {
         "stage1_hybrid_rrf_baseline": {
             "backend": "stage1_hybrid_rrf",
-            "load_time_ms": 0.0,
-            "latency_p50_ms": 0.0,
-            "latency_p95_ms": 0.0,
-            "latency_p99_ms": 0.0,
-            "latency_mean_ms": 0.0,
-            "latency_std_ms": 0.0,
-            "throughput_qps": 0.0,
-            "rss_memory_mb": 0.0,
+            "load_time_ms": None,
+            "latency_p50_ms": None,
+            "latency_p95_ms": None,
+            "latency_p99_ms": None,
+            "latency_mean_ms": None,
+            "latency_std_ms": None,
+            "throughput_qps": None,
+            "rss_memory_mb": None,
             "ndcg_at_10": round(float(np.mean(stage1_ndcg)), 4),
             "mrr_at_10": round(float(np.mean(stage1_mrr)), 4),
             "recall_at_10": round(float(np.mean(stage1_recall)), 4),
@@ -623,20 +623,37 @@ def format_markdown_report(report: dict[str, Any]) -> str:
         gain_str = (
             f"{m.get('p95_latency_reduction_pct_vs_fp32', 0.0):+.1f}%"
             if "p95_latency_reduction_pct_vs_fp32" in m
-            else "N/A"
+            else "—"
         )
         sp_str = (
             f"{m['spearman_mean_vs_fp32']:.4f}"
             if m.get("spearman_mean_vs_fp32") is not None
             and b_name != "stage1_hybrid_rrf_baseline"
-            else "N/A"
+            else "—"
         )
+        load_str = f"{m['load_time_ms']:.1f}" if m.get("load_time_ms") is not None else "—"
+        p50_str = f"**{m['latency_p50_ms']:.2f}**" if m.get("latency_p50_ms") is not None else "—"
+        p95_str = f"**{m['latency_p95_ms']:.2f}**" if m.get("latency_p95_ms") is not None else "—"
+        p99_str = f"{m['latency_p99_ms']:.2f}" if m.get("latency_p99_ms") is not None else "—"
+        ram_str = f"{m['rss_memory_mb']:.1f}" if m.get("rss_memory_mb") is not None else "—"
         lines.append(
-            f"| `{m['backend']}` | {m['load_time_ms']:.1f} | **{m['latency_p50_ms']:.2f}** | "
-            f"**{m['latency_p95_ms']:.2f}** | {m['latency_p99_ms']:.2f} | {gain_str} | "
+            f"| `{m['backend']}` | {load_str} | {p50_str} | "
+            f"{p95_str} | {p99_str} | {gain_str} | "
             f"**{m['ndcg_at_10']:.4f}** | {m['mrr_at_10']:.4f} | {m['recall_at_10']:.4f} | "
-            f"{sp_str} | {m['rss_memory_mb']:.1f} |"
+            f"{sp_str} | {ram_str} |"
         )
+
+    lines.extend(
+        [
+            "",
+            "> **Protocol Note:** `stage1_hybrid_rrf` displays `—` for rerank latency because "
+            "candidates are pre-constructed without cross-encoder inference. Relevant documents "
+            "are injected at deterministic initial ranks (5–24) across a small demo corpus to "
+            "isolate reranker lifting and FP32-vs-INT8 parity; saturated `MRR@10 = 1.0000` "
+            "reflects this synthetic candidate pool rather than an open-domain IR benchmark "
+            "(external BEIR SciFact evaluation is tracked for Week 2).",
+        ]
+    )
 
     return "\n".join(lines) + "\n"
 
@@ -669,7 +686,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--candidates",
         type=int,
-        default=50,
+        default=30,
         help="Candidats par requete (top-K Stage 1).",
     )
     parser.add_argument(
