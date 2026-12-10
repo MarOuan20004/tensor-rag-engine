@@ -24,6 +24,13 @@ TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking mi
 - **Default (`deterministic_extractive`):** No external LLM call — constructs a deterministic answer from the top reranked passages with `[Doc i]` citations and streams words over SSE.
 - **Optional LLM (`openai_compatible`):** Streams tokens from an OpenAI-compatible API (Ollama, vLLM, etc.) configured via `.env` (see `.env.example`), with automatic fallback to extractive mode on error.
 
+### Live Web UI Demo
+
+![TensorRAG-Engine Live Web UI](assets/ui-screenshot.png)
+
+*Live query inspector running on CPU (Docker Qdrant Hybrid RRF + ONNX INT8 Cross-Encoder): shows streamed `[Doc i]`-grounded answers, per-stage latency telemetry (`Embedding`, `Qdrant Hybrid`, `ONNX INT8 Rerank`, `Retrieval TTFT`), and Cross-Encoder rank shifts (`Δrank`).*  
+🎬 **[Watch the live streaming demo video (`assets/demo.mp4`)](assets/demo.mp4)** *(Ryanair & EasyJet baggage queries over real-time SSE)*.
+
 ```
                                   TENSORRAG-ENGINE ARCHITECTURE
                                   
@@ -206,6 +213,9 @@ make lint
 
 ```
 tensor-rag-engine/
+├── assets/
+│   ├── demo.mp4                     # 56s live streaming demo (Ryanair & EasyJet queries)
+│   └── ui-screenshot.png            # Live web UI screenshot with citations & telemetry
 ├── benchmarks/
 │   ├── results/                     # Reproducible JSON & Markdown reports
 │   │   ├── stage1_retrieval_metrics.json
