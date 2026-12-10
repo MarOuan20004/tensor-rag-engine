@@ -161,6 +161,16 @@ Evaluated zero-shot against live Docker `qdrant/qdrant:v1.16.0` on **5,000 real 
 >
 > To enable optional LLM generation (e.g. Ollama `qwen2.5:1.5b-instruct`), copy `.env.example` to `.env` and set `TENSOR_RAG_LLM_PROVIDER=openai_compatible`.
 
+#### Docker Compose (Fresh Clone)
+```bash
+# Optional Step 0 for ONNX INT8 speed (otherwise auto-falls back to pytorch_fp32):
+# make quantize
+
+docker compose up --build -d
+docker compose exec tensor-rag-api python -m tensor_rag.ingestion
+curl http://localhost:8000/health
+```
+
 ### 1. Setup Virtual Environment
 ```bash
 python3 -m venv .venv
@@ -298,8 +308,9 @@ tensor-rag-engine/
 │   ├── test_onnx_parity.py          # Numerical parity and rank correlation tests
 │   ├── test_reranker.py             # Fast unit tests for cross-encoder reranking
 │   └── test_retrieval.py            # Hybrid search unit & integration tests
-├── docker-compose.yml               # Containerized deployment for Qdrant and FastAPI
-├── Dockerfile                       # Single-stage dev/demo container build (hardening planned)
+├── docker-compose.yml               # Containerized deployment with Qdrant healthcheck
+├── Dockerfile                       # Multi-stage slim CPU runtime build (non-root user, HEALTHCHECK, no dev/test files)
+├── .dockerignore                    # Excludes .venv, tests, benchmarks, caches & *.onnx weights
 ├── Makefile                         # End-to-end lifecycle automation
 ├── pyproject.toml                   # Project metadata, dependencies, and lint rules
 └── README.md

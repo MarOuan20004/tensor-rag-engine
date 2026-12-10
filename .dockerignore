@@ -1,0 +1,58 @@
+# Version control & CI
+.git
+.gitignore
+.github
+
+# Virtual environments
+.venv
+venv
+env
+
+# Python build & bytecode artifacts
+__pycache__
+*.py[cod]
+*$py.class
+*.egg-info
+build/
+dist/
+
+# Test, lint & coverage caches
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+coverage.xml
+htmlcov/
+
+# Local runtime state & vector storage
+cache/
+qdrant_storage/
+
+# Non-runtime directories (kept out of runtime image)
+tests/
+benchmarks/
+docs/
+assets/
+scripts/
+data/
+models/
+
+# Large binary weights (mounted at runtime via volumes)
+*.onnx
+*.onnx_data
+*.bin
+*.pt
+*.safetensors
+
+# Secrets & environment overrides
+.env
+.env.*
+!.env.example
+
+# Editor, OS & media artifacts
+*.log
+*.mp4
+*.png
+.DS_Store
+.idea
+.vscode
