@@ -59,6 +59,7 @@ dmypy.json
 # Local Databases & Persistent Storage
 qdrant_storage/
 cache/
+data/beir_scifact/
 *.log
 
 # Large Binary Model Weights (> 50 MB)

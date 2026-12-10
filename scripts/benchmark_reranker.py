@@ -651,7 +651,7 @@ def format_markdown_report(report: dict[str, Any]) -> str:
             "are injected at deterministic initial ranks (5–24) across a small demo corpus to "
             "isolate reranker lifting and FP32-vs-INT8 parity; saturated `MRR@10 = 1.0000` "
             "reflects this synthetic candidate pool rather than an open-domain IR benchmark "
-            "(external BEIR SciFact evaluation is tracked for Week 2).",
+            "(see `benchmarks/results/beir_scifact.md` for real-world BEIR SciFact results).",
         ]
     )
 

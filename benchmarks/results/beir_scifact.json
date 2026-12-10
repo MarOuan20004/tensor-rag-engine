@@ -1,0 +1,97 @@
+{
+  "timestamp_utc": "2026-12-10T02:20:22.740442+00:00",
+  "hardware": {
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "logical_cores": 12,
+    "ort_intra_op_threads": 6
+  },
+  "software": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "transformers": "4.53.3",
+    "onnxruntime": "1.31.1"
+  },
+  "dataset": {
+    "name": "beir/scifact",
+    "raw_corpus_docs": 5183,
+    "corpus_docs": 5000,
+    "test_queries": 300,
+    "sampling_rule": "all test-qrel referenced docs plus first remaining corpus docs in file order"
+  },
+  "qdrant_mode": "docker_server",
+  "collection_name": "tensor_rag_beir_scifact_v1",
+  "ingest_seconds": 1198.29,
+  "candidates_k": 30,
+  "top_k": 10,
+  "results": [
+    {
+      "config": "dense",
+      "stage": "stage1",
+      "num_queries": 300,
+      "recall_at_5": 0.7686,
+      "recall_at_10": 0.8469,
+      "recall_at_30": 0.91,
+      "mrr_at_10": 0.6858,
+      "ndcg_at_10": 0.7219,
+      "latency_mean_ms": 16.7,
+      "latency_p50_ms": 15.13,
+      "latency_p95_ms": 21.86
+    },
+    {
+      "config": "bm25",
+      "stage": "stage1",
+      "num_queries": 300,
+      "recall_at_5": 0.7459,
+      "recall_at_10": 0.8088,
+      "recall_at_30": 0.8762,
+      "mrr_at_10": 0.6473,
+      "ndcg_at_10": 0.6836,
+      "latency_mean_ms": 5.06,
+      "latency_p50_ms": 4.7,
+      "latency_p95_ms": 7.61
+    },
+    {
+      "config": "hybrid_rrf",
+      "stage": "stage1",
+      "num_queries": 300,
+      "recall_at_5": 0.7943,
+      "recall_at_10": 0.8739,
+      "recall_at_30": 0.931,
+      "mrr_at_10": 0.7033,
+      "ndcg_at_10": 0.7417,
+      "latency_mean_ms": 18.5,
+      "latency_p50_ms": 17.27,
+      "latency_p95_ms": 27.01
+    },
+    {
+      "config": "hybrid_dbsf",
+      "stage": "stage1",
+      "num_queries": 300,
+      "recall_at_5": 0.7973,
+      "recall_at_10": 0.8746,
+      "recall_at_30": 0.932,
+      "mrr_at_10": 0.7114,
+      "ndcg_at_10": 0.747,
+      "latency_mean_ms": 18.32,
+      "latency_p50_ms": 17.06,
+      "latency_p95_ms": 27.7
+    },
+    {
+      "config": "hybrid_rrf + onnx_int8_dynamic",
+      "stage": "stage2_e2e",
+      "num_queries": 300,
+      "recall_at_5": 0.7629,
+      "recall_at_10": 0.8212,
+      "recall_at_30": 0.931,
+      "mrr_at_10": 0.6574,
+      "ndcg_at_10": 0.6914,
+      "latency_mean_ms": 1041.79,
+      "latency_p50_ms": 1024.08,
+      "latency_p95_ms": 1200.52,
+      "stage1_p50_ms": 32.9,
+      "stage1_p95_ms": 51.4,
+      "rerank_p50_ms": 987.99,
+      "rerank_p95_ms": 1167.34
+    }
+  ]
+}

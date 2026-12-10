@@ -1,4 +1,4 @@
-.PHONY: install up down corpus ingest eval test test-all test-unit test-parity quantize benchmark benchmark-reranker serve demo chat docker-up lint clean
+.PHONY: install up down corpus ingest eval download-scifact eval-scifact test test-all test-unit test-parity quantize benchmark benchmark-reranker serve demo chat docker-up lint clean
 
 VENV_BIN ?= $(shell if [ -d .venv/bin ]; then echo .venv/bin/; fi)
 PYTHON ?= $(VENV_BIN)python3
@@ -31,6 +31,12 @@ ingest:
 
 eval:
 	$(PYTHON) scripts/evaluate_retrieval.py
+
+download-scifact:
+	$(PYTHON) scripts/download_beir_scifact.py --max-docs 5000
+
+eval-scifact:
+	$(PYTHON) scripts/evaluate_beir_scifact.py --candidates-k 30 --top-k 10 --batch-size 16 --max-length 256
 
 test:
 	$(PYTEST) -m "not integration" --cov=src/tensor_rag --cov-report=term-missing --cov-fail-under=80

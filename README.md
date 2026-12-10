@@ -104,10 +104,10 @@ Evaluated across `60` queries (+ `10` warm-up), `K=30` candidates $\rightarrow$ 
 
 > **Notes on Table 2:**
 > - **Stage 1 baseline dashes (`—`):** Candidates are pre-constructed without cross-encoder inference, so rerank latency is not applicable.
-> - **Synthetic candidate pool caveat:** Relevant documents are injected at deterministic initial ranks (5–24) across a small 120-document demo corpus to isolate reranker lifting and FP32-vs-INT8 parity. Saturated `MRR@10 = 1.0000` reflects this controlled pool rather than an open-domain IR benchmark (external BEIR SciFact evaluation is planned next).
+> - **Synthetic candidate pool caveat:** Relevant documents are injected at deterministic initial ranks (5–24) across a small 120-document demo corpus to isolate reranker lifting and FP32-vs-INT8 parity. Saturated `MRR@10 = 1.0000` reflects this controlled pool rather than an open-domain IR benchmark (see Table 3B below for external BEIR SciFact results).
 > - **Static QDQ calibration domain shift:** `onnx_int8_static` was calibrated on technical queries while `data/corpus.jsonl` uses the Travel & Airlines domain, explaining why its Spearman fidelity drops to `0.8578` while `onnx_int8_dynamic` maintains `0.9675 > 0.95`.
 
-### 3. Stage 1 Hybrid Retrieval Evaluation (`benchmarks/results/stage1_retrieval_metrics.json`)
+### 3A. Synthetic Demo — Travel & Airlines (`benchmarks/results/stage1_retrieval_metrics.json`)
 
 Evaluated against a live Docker `qdrant/qdrant:v1.16.0` server (`120` Travel & Airlines documents, `60` stratified queries):
 
@@ -118,7 +118,23 @@ Evaluated against a live Docker `qdrant/qdrant:v1.16.0` server (`120` Travel & A
 | `hybrid_rrf` | 0.9778 | 1.0000 | 0.8639 | 0.8935 | 1.0000 | 0.9028 | 0.7778 | 10.11 ms | 15.70 ms |
 | `hybrid_dbsf` | **0.9833** | **1.0000** | **0.8694** | **0.8943** | 1.0000 | **0.9298** | 0.7532 | 8.57 ms | 9.31 ms |
 
-> **Note on Table 3:** On this small 120-document demo corpus, `hybrid_rrf` (`0.8935`) and `hybrid_dbsf` (`0.8943`) outperform both `dense` (`0.8846`) and `bm25` (`0.8799`) overall while preserving `1.0000` Recall@10. On the `Mixed Hybrid` slice, `bm25` still leads (`0.8287`) because queries explicitly name airline entities and regulatory codes (e.g., `EU261-COMPENSATION-600`). Scaling to larger open-domain benchmarks is tracked for Week 2.
+> **Note on Table 3A:** On this small 120-document demo corpus, `hybrid_rrf` (`0.8935`) and `hybrid_dbsf` (`0.8943`) outperform both `dense` (`0.8846`) and `bm25` (`0.8799`) overall while preserving `1.0000` Recall@10. On the `Mixed Hybrid` slice, `bm25` leads (`0.8287`) because queries explicitly name airline entities and regulatory codes (e.g., `EU261-COMPENSATION-600`).
+
+### 3B. Real-World Data — BEIR SciFact (`benchmarks/results/beir_scifact.json`)
+
+Evaluated zero-shot against live Docker `qdrant/qdrant:v1.16.0` on **5,000 real PubMed biomedical abstracts** (from 5,183 raw corpus docs, `data/beir_scifact/corpus.jsonl`) and all **300 held-out SciFact test queries** (`2026-12-10`, `ort_intra_op_threads=6`, `candidates_k=30`):
+
+| Configuration | Recall@5 | Recall@10 | Recall@30 | MRR@10 | NDCG@10 | Mean (ms) | P50 (ms) | P95 (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `dense` (`bge-small-en-v1.5`) | 0.7686 | 0.8469 | 0.9100 | 0.6858 | 0.7219 | 16.70 | 15.13 | 21.86 |
+| `bm25` (`Qdrant/bm25` IDF) | 0.7459 | 0.8088 | 0.8762 | 0.6473 | 0.6836 | **5.06** | **4.70** | **7.61** |
+| `hybrid_rrf` ($k=60$) | 0.7943 | 0.8739 | 0.9310 | 0.7033 | 0.7417 | 18.50 | 17.27 | 27.01 |
+| `hybrid_dbsf` | **0.7973** | **0.8746** | **0.9320** | **0.7114** | **0.7470** | 18.32 | 17.06 | 27.70 |
+| `hybrid_rrf + onnx_int8_dynamic` | 0.7629 | 0.8212 | 0.9310 | 0.6574 | 0.6914 | 1041.79 | 1024.08 | 1200.52 |
+
+> **Candid Analysis of Real-World BEIR SciFact Results (see [`benchmarks/results/beir_scifact.md`](benchmarks/results/beir_scifact.md)):**
+> - **Stage 1 hybrid fusion clearly works on real biomedical claims:** `hybrid_rrf` (`0.7417` NDCG@10, `0.8739` Recall@10, `0.9310` Recall@30) improves over both `dense` (`0.7219`) and `bm25` (`0.6836`), and `hybrid_dbsf` reaches `0.7470` NDCG@10 at `17.06 ms` P50.
+> - **Zero-shot MS MARCO Cross-Encoder regresses `-5.03` NDCG@10 points (`0.7417` $\rightarrow$ `0.6914`) on SciFact:** Two concrete factors explain this drop: (1) `ms-marco-MiniLM-L-6-v2` was trained on short Bing web search passages rather than scientific claim verification over dense PubMed abstracts, whereas `BAAI/bge-small-en-v1.5` generalizes better zero-shot on scientific text; and (2) `max_length=256` with `truncation="only_second"` clips longer PubMed abstracts that BGE (`512` tokens) and BM25 (full document) evaluate completely. On domain-mismatched long abstracts, Stage 1 `hybrid_rrf` / `hybrid_dbsf` alone outperforms the out-of-domain MS MARCO reranker at ~60× lower latency (`17 ms` vs `1024 ms` P50).
 
 ---
 
@@ -203,6 +219,9 @@ make test-parity
 # Full test suite
 make test-all
 
+# Real-world BEIR SciFact evaluation (5,000 PubMed abstracts, 300 test queries)
+make download-scifact && make eval-scifact
+
 # Linting and static type checking
 make lint
 ```
@@ -214,10 +233,12 @@ make lint
 ```
 tensor-rag-engine/
 ├── assets/
-│   ├── demo.mp4                     # 56s live streaming demo (Ryanair & EasyJet queries)
+│   ├── demo.mp4                     # 46s live streaming demo (Ryanair & EasyJet queries)
 │   └── ui-screenshot.png            # Live web UI screenshot with citations & telemetry
 ├── benchmarks/
 │   ├── results/                     # Reproducible JSON & Markdown reports
+│   │   ├── beir_scifact.json        # BEIR SciFact (5k docs, 300 queries) metrics
+│   │   ├── beir_scifact.md          # BEIR SciFact Markdown benchmark report
 │   │   ├── stage1_retrieval_metrics.json
 │   │   ├── stage1_retrieval_report.md
 │   │   ├── reranker_bench.json
@@ -236,6 +257,8 @@ tensor-rag-engine/
 │   └── reranker_onnx/               # Model configs and tokenizers (weights generated via make quantize)
 ├── scripts/
 │   ├── chat.py                      # Interactive CLI terminal client
+│   ├── download_beir_scifact.py     # BEIR SciFact dataset downloader & normalizer
+│   ├── evaluate_beir_scifact.py     # Real-world 5k-doc / 300-query SciFact eval harness
 │   ├── evaluate_retrieval.py        # Automated Stage 1 retrieval evaluation harness
 │   ├── generate_benchmark_corpus.py # Deterministic technical corpus generator
 │   ├── quantize_models.py           # ONNX export and INT8 quantization pipeline
@@ -250,7 +273,9 @@ tensor-rag-engine/
 │       ├── reranker_onnx.py         # PyTorch & ONNX backends, CrossEncoderReranker
 │       ├── retrieval.py             # HybridRetriever (Sync & Async Qdrant client)
 │       ├── schemas.py               # Strict Pydantic v2 data contracts
-│       └── ui.py                    # Dark-glassmorphism web chat interface
+│       ├── templates/
+│       │   └── index.html           # Perplexity-inspired dark editorial web UI
+│       └── ui.py                    # Web template loader
 ├── tests/
 │   ├── test_api_stream.py           # Concurrency & SSE streaming tests
 │   ├── test_coverage_extensions.py  # Edge-case and runtime state tests
