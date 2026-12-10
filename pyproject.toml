@@ -66,5 +66,5 @@ per-file-ignores = { "scripts/generate_*.py" = ["E501"] }
 
 [tool.mypy]
 python_version = "3.12"
-strict = false
+strict = true
 ignore_missing_imports = true

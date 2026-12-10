@@ -17,7 +17,7 @@ def _default_physical_cores() -> int:
 
         count = psutil.cpu_count(logical=False)
         if count and count > 0:
-            return count
+            return int(count)
     except Exception:
         pass
     logical = os.cpu_count() or 4

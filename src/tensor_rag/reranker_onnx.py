@@ -20,11 +20,8 @@ from typing import Any
 import numpy as np
 import onnxruntime as ort
 import torch
-from transformers import (
-    AutoModelForSequenceClassification,
-    AutoTokenizer,
-    PreTrainedTokenizerBase,
-)
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers.tokenization_utils_base import PreTrainedTokenizerBase
 
 from tensor_rag.config import TensorRAGSettings, settings
 from tensor_rag.schemas import (
@@ -145,7 +142,7 @@ class PyTorchFP32Backend(BaseCrossEncoderBackend):
             torch.set_num_threads(num_threads)
 
         cache_str = str(cache_dir) if cache_dir is not None else None
-        self.tokenizer: PreTrainedTokenizerBase = AutoTokenizer.from_pretrained(
+        self.tokenizer: PreTrainedTokenizerBase = AutoTokenizer.from_pretrained(  # type: ignore[no-untyped-call]
             self.model_name_or_path,
             cache_dir=cache_str,
             use_fast=True,
@@ -255,7 +252,7 @@ class ONNXRuntimeBackend(BaseCrossEncoderBackend):
                 "Run quantization first: python scripts/quantize_models.py"
             )
 
-        self.tokenizer: PreTrainedTokenizerBase = AutoTokenizer.from_pretrained(
+        self.tokenizer: PreTrainedTokenizerBase = AutoTokenizer.from_pretrained(  # type: ignore[no-untyped-call]
             str(self.model_dir),
             use_fast=True,
         )

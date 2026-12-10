@@ -6,7 +6,7 @@
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-INT8%20Quantized-blue.svg?logo=onnx&logoColor=white)](https://onnxruntime.ai/)
 [![CI](https://github.com/MarOuan20004/tensor-rag-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/MarOuan20004/tensor-rag-engine/actions/workflows/ci.yml)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![Type Checked: Mypy](https://img.shields.io/badge/Type%20Checked-Mypy-blue.svg)](https://mypy-lang.org/)
+[![Mypy: Strict](https://img.shields.io/badge/Mypy-Strict-blue.svg)](https://mypy-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **High-Performance Two-Stage Hybrid Retrieval (Dense BGE + Sparse BM25 RRF), ONNX INT8 Cross-Encoder Re-Ranking, and Asynchronous SSE FastAPI Microservice on CPU.**
@@ -311,8 +311,10 @@ tensor-rag-engine/
 ├── docker-compose.yml               # Containerized deployment with Qdrant healthcheck
 ├── Dockerfile                       # Multi-stage slim CPU runtime build (non-root user, HEALTHCHECK, no dev/test files)
 ├── .dockerignore                    # Excludes .venv, tests, benchmarks, caches & *.onnx weights
+├── CHANGELOG.md                     # Release history and v0.2.0 notes
+├── CONTRIBUTING.md                  # Local setup, tests, lint, benchmarks & PR guide
 ├── Makefile                         # End-to-end lifecycle automation
-├── pyproject.toml                   # Project metadata, dependencies, and lint rules
+├── pyproject.toml                   # Project metadata, dependencies, and strict Mypy rules
 └── README.md
 ```
 
