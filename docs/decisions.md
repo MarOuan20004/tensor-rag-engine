@@ -25,7 +25,7 @@ This registry documents key architectural decisions made during the design and d
 - **Decision:** Export model to ONNX Runtime with `GraphOptimizationLevel.ORT_ENABLE_ALL`, apply dynamic INT8 quantization (`MatMulInteger`) as the default production backend (with static QDQ calibration available for VNNI-enabled CPUs), and sort candidate pairs by token length prior to mini-batching.
 - **Consequences:**
   - Reduces disk footprint from 86.8 MB to 56.1 MB (~35% reduction, ~1.55x smaller).
-  - Under the unified `K=30` (`ort_intra_op_threads=6`) benchmark, reduces isolated rerank P50 latency by **43.1%** (`1077.45 ms` -> `612.65 ms`), P95 latency by **41.5%** (`1176.70 ms` -> `688.97 ms`), and end-to-end SSE TTFT P95 by **46.9%** (`1355.45 ms` -> `720.24 ms`).
+  - Under the unified `K=30` (`ort_intra_op_threads=6`) benchmark, reduces isolated rerank P50 latency by **43.1%** (`1077.45 ms` -> `612.65 ms`), P95 latency by **41.5%** (`1176.70 ms` -> `688.97 ms`), end-to-end Live Qdrant SSE TTFT P95 by **42.2%** (`1808.92 ms` -> `1044.75 ms`), and in-memory reranker-isolation TTFT P95 by **50.4%** (`1370.97 ms` -> `679.78 ms`).
   - Preserves ranking fidelity with `onnx_int8_dynamic`: Spearman rank correlation $\bar{\rho} = 0.9675 > 0.95$ ($\Delta\text{NDCG}@10 = +0.34$ pt).
   - Eliminates redundant attention FLOPs on padding tokens via length sorting.
   - Thread-safe session caching enables seamless offloading into a dedicated CPU `ThreadPoolExecutor` within FastAPI.

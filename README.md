@@ -18,7 +18,7 @@
 
 ## 🚀 Overview & Key Highlights
 
-TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking microservice built to run entirely on standard CPU hardware without GPU dependencies. Under the unified `K=30` CPU benchmark on an Intel Core i5-1235U (`ort_intra_op_threads=6`), `onnx_int8_dynamic` achieves **626.25 ms P50 / 720.24 ms P95** SSE Retrieval TTFT — a **46.9% P95 latency reduction** compared to the PyTorch FP32 baseline (`1355.45 ms` P95) — see [Benchmark Results](#-benchmark-results).
+TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking microservice built to run entirely on standard CPU hardware without GPU dependencies. Under the **End-to-End Live Docker Qdrant** `K=30` benchmark on an Intel Core i5-1235U (`ort_intra_op_threads=6`), `onnx_int8_dynamic` achieves **936.14 ms P50 / 1044.75 ms P95** SSE Retrieval TTFT — a **42.2% P95 latency reduction** compared to the PyTorch FP32 baseline (`1808.92 ms` P95) — see [Benchmark Results](#-benchmark-results) (where isolated in-memory reranker-only timings are also reported).
 
 **Generation modes:**
 - **Default (`deterministic_extractive`):** No external LLM call — constructs a deterministic answer from the top reranked passages with `[Doc i]` citations and streams words over SSE.
@@ -76,19 +76,35 @@ TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking mi
 
 ## 📊 Benchmark Results
 
-All benchmarks below were executed on the same machine and date (`2026-12-07`) with a unified configuration:
-- **Hardware:** `12th Gen Intel(R) Core(TM) i5-1235U` (`x86_64`, 12 logical cores, `ort_intra_op_threads=6`)
-- **Software:** Python `3.12.3`, PyTorch `2.15.0+cu132`, Transformers `4.53.3`, ONNX Runtime `1.31.1`
+All benchmarks below were executed on the same host hardware (`12th Gen Intel(R) Core(TM) i5-1235U`, `x86_64`, 12 logical cores, `ort_intra_op_threads=6`) and software stack (`Python 3.12.3`, `PyTorch 2.15.0+cu132`, `Transformers 4.53.3`, `ONNX Runtime 1.31.1`):
+- **Reports:** [`latest.json`](benchmarks/results/latest.json) & [`beir_scifact.json`](benchmarks/results/beir_scifact.json) (`2026-12-10`); [`reranker_bench.json`](benchmarks/results/reranker_bench.json) & [`stage1_retrieval_metrics.json`](benchmarks/results/stage1_retrieval_metrics.json) (`2026-12-07`).
 
-### 1. End-to-End FastAPI SSE Latency & Concurrency (`benchmarks/results/latest.json`)
+### 1A. End-to-End Latency & TTFT — Live Docker Qdrant (Primary, `benchmarks/results/latest.json`)
 
-Measured across `200` queries (after `20` warm-up queries), `K=30` candidates $\rightarrow$ Top-`5`, concurrency = `10` (in-process FastAPI ASGI with in-memory fallback retriever and `deterministic_extractive` generation to isolate CPU reranking and SSE concurrency):
+Measured across `200` Travel & Airlines queries (after `20` warm-up queries), `K=30` candidates $\rightarrow$ Top-`5`, concurrency = `10` with **real FastEmbed (`BAAI/bge-small-en-v1.5` + `Qdrant/bm25`) query encoding and live Docker `qdrant/qdrant:v1.16.0` hybrid RRF search** (`deterministic_extractive` generation):
 
 | Configuration | Rerank P50 | Rerank P95 | SSE TTFT P50 | SSE TTFT P95 | SSE TTFT P99 | TTFT P95 vs FP32 | Seq QPS | Conc-10 QPS | RSS RAM |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `1_baseline_pytorch_fp32_sync` | 1233.65 ms | 1346.58 ms | 1243.35 ms | 1355.45 ms | 1378.04 ms | Ref (0.0%) | 0.80 | 0.76 | 1049.8 MB |
-| `2_onnx_fp32` | 1168.83 ms | 1322.15 ms | 1178.73 ms | 1331.98 ms | 1448.37 ms | +1.7% | 0.85 | 1.04 | 1651.0 MB |
-| `3_onnx_int8_async_batched` | **617.40 ms** | **710.58 ms** | **626.25 ms** | **720.24 ms** | **750.43 ms** | **+46.9%** | **1.56** | **1.66** | 1700.0 MB |
+| `1_baseline_pytorch_fp32_sync` | 1475.98 ms | 1780.60 ms | 1500.87 ms | 1808.92 ms | 2023.77 ms | Ref (0.0%) | 0.65 | 0.69 | 1176.2 MB |
+| `2_onnx_fp32` | 1366.49 ms | 1539.23 ms | 1405.84 ms | 1583.78 ms | 1683.41 ms | +12.4% | 0.71 | 1.01 | 1997.2 MB |
+| `3_onnx_int8_async_batched` | **894.29 ms** | **1000.77 ms** | **936.14 ms** | **1044.75 ms** | **1095.43 ms** | **+42.2%** | **1.06** | **1.70** | 2106.3 MB |
+
+Granular P95 stage breakdown (`Embedding` + `Qdrant Hybrid` + `Rerank` = `SSE Citations TTFT`):
+- `1_baseline_pytorch_fp32_sync`: `26.13 ms` Embed + `13.39 ms` Qdrant + `1780.60 ms` Rerank $\rightarrow$ **`1808.92 ms`** TTFT P95
+- `2_onnx_fp32`: `35.28 ms` Embed + `17.04 ms` Qdrant + `1539.23 ms` Rerank $\rightarrow$ **`1583.78 ms`** TTFT P95
+- `3_onnx_int8_async_batched`: `34.14 ms` Embed + `16.53 ms` Qdrant + `1000.77 ms` Rerank $\rightarrow$ **`1044.75 ms`** TTFT P95
+
+### 1B. In-Memory Latency — Isolates Cross-Encoder Reranker (`load_embedders=False`)
+
+Same `200` queries and `120`-document corpus with FastEmbed disabled (`0.29–0.36 ms` P95) and an offline Qdrant stub (`3.19–3.87 ms` P95) to isolate pure CPU reranking and async SSE concurrency overhead:
+
+| Configuration | Rerank P50 | Rerank P95 | SSE TTFT P50 | SSE TTFT P95 | SSE TTFT P99 | TTFT P95 vs FP32 | Seq QPS | Conc-10 QPS | RSS RAM |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `1_baseline_pytorch_fp32_sync` | 1258.62 ms | 1362.32 ms | 1267.70 ms | 1370.97 ms | 1474.06 ms | Ref (0.0%) | 0.79 | 0.77 | 1348.0 MB |
+| `2_onnx_fp32` | 1200.51 ms | 1336.05 ms | 1210.92 ms | 1347.28 ms | 1453.42 ms | +1.7% | 0.82 | 1.00 | 2162.1 MB |
+| `3_onnx_int8_async_batched` | **623.10 ms** | **670.33 ms** | **631.34 ms** | **679.78 ms** | **704.54 ms** | **+50.4%** | **1.58** | **1.76** | 2171.2 MB |
+
+> **Why 1A differs from 1B:** Live Qdrant (1A) adds ~50 ms P95 for real FastEmbed dense+BM25 encoding and Qdrant server fusion (`34.14 + 16.53 ms`), and live hybrid retrieval surfaces longer candidate passages (`894 ms` vs `623 ms` P50 rerank) than simple in-memory lexical fallback. End-to-End (1A) is the primary user-facing TTFT metric.
 
 ### 2. Cross-Encoder Backend Latency, Quality & FP32 Parity (`benchmarks/results/reranker_bench.json`)
 
