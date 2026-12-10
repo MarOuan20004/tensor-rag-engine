@@ -54,7 +54,9 @@ quantize:
 	$(PYTHON) scripts/quantize_models.py \
 		--model-id cross-encoder/ms-marco-MiniLM-L-6-v2 \
 		--output-dir models/reranker_onnx \
-		--calibration-samples 200
+		--calibration-samples 200 \
+		--corpus-path data/corpus.jsonl \
+		--queries-path data/queries.jsonl
 
 benchmark:
 	$(PYTHON) benchmarks/run_latency_bench.py \

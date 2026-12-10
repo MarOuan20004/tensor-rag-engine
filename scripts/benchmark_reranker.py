@@ -135,8 +135,11 @@ def build_benchmark_dataset(
             for q_idx in range(min(num_queries, len(queries_data))):
                 q_item = queries_data[q_idx]
                 q_text = str(q_item.get("query_text") or q_item.get("query"))
-                rel_ids = set(q_item.get("relevant_doc_ids", []))
-                rel_docs = [corpus_data[rid] for rid in rel_ids if rid in corpus_data]
+                rel_ids_ordered = [
+                    rid for rid in q_item.get("relevant_doc_ids", []) if rid in corpus_data
+                ]
+                rel_ids = set(rel_ids_ordered)
+                rel_docs = [corpus_data[rid] for rid in rel_ids_ordered]
                 rel_domains = {d.get("domain") for d in rel_docs if d.get("domain")}
                 other_docs = [
                     d
@@ -541,6 +544,16 @@ def run_benchmark(
             metrics["p95_latency_reduction_pct_vs_fp32"] = round(p95_gain, 2)
             metrics["ndcg10_delta_points_vs_fp32"] = round(ndcg_delta_pts, 3)
 
+    static_qdq_calibration: dict[str, Any] | None = None
+    manifest_path = settings.reranker_models_dir / "manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if isinstance(manifest_data.get("calibration"), dict):
+                static_qdq_calibration = manifest_data["calibration"]
+        except Exception as exc:
+            logger.warning("Unable to read %s calibration metadata: %s", manifest_path, exc)
+
     report: dict[str, Any] = {
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "hardware": {
@@ -565,6 +578,7 @@ def run_benchmark(
             "max_length": max_length,
             "length_sort": settings.reranker_length_sort,
             "top_k": top_k,
+            "static_qdq_calibration": static_qdq_calibration,
         },
         "results": results_by_backend,
     }

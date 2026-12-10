@@ -77,7 +77,7 @@ TensorRAG-Engine is a modular two-stage retrieval and cross-encoder reranking mi
 ## 📊 Benchmark Results
 
 All benchmarks below were executed on the same host hardware (`12th Gen Intel(R) Core(TM) i5-1235U`, `x86_64`, 12 logical cores, `ort_intra_op_threads=6`) and software stack (`Python 3.12.3`, `PyTorch 2.15.0+cu132`, `Transformers 4.53.3`, `ONNX Runtime 1.31.1`):
-- **Reports:** [`latest.json`](benchmarks/results/latest.json) & [`beir_scifact.json`](benchmarks/results/beir_scifact.json) (`2026-12-10`); [`reranker_bench.json`](benchmarks/results/reranker_bench.json) & [`stage1_retrieval_metrics.json`](benchmarks/results/stage1_retrieval_metrics.json) (`2026-12-07`).
+- **Reports:** [`latest.json`](benchmarks/results/latest.json), [`reranker_bench.json`](benchmarks/results/reranker_bench.json) & [`beir_scifact.json`](benchmarks/results/beir_scifact.json) (`2026-12-10`); [`stage1_retrieval_metrics.json`](benchmarks/results/stage1_retrieval_metrics.json) (`2026-12-07`).
 
 ### 1A. End-to-End Latency & TTFT — Live Docker Qdrant (Primary, `benchmarks/results/latest.json`)
 
@@ -113,15 +113,15 @@ Evaluated across `60` queries (+ `10` warm-up), `K=30` candidates $\rightarrow$ 
 | Execution Backend | Model Size | P50 Latency | P95 Latency | P95 vs FP32 | NDCG@10 | MRR@10 | Spearman $\bar{\rho}$ vs FP32 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Stage 1 Hybrid RRF Baseline** | — | — | — | — | 0.2102 | 0.1092 | — |
-| **PyTorch FP32** | 86.8 MB | 1077.45 ms | 1176.70 ms | +0.0% | 0.8780 | 1.0000 | 1.0000 (Ref) |
-| **ONNX FP32** | 86.8 MB | 1115.08 ms | 1270.85 ms | -8.0% | 0.8780 | 1.0000 | 1.0000 |
-| **ONNX INT8 Dynamic** | **56.1 MB** | **612.65 ms** | **688.97 ms** | **+41.5%** | **0.8814** | 1.0000 | **0.9675** |
-| **ONNX INT8 Static (QDQ)** | 56.2 MB | 801.33 ms | 931.55 ms | +20.8% | 0.9255 | 1.0000 | 0.8578 |
+| **PyTorch FP32** | 86.8 MB | 1527.70 ms | 1705.62 ms | +0.0% | **0.9729** | 1.0000 | 1.0000 (Ref) |
+| **ONNX FP32** | 86.8 MB | 1450.91 ms | 1779.83 ms | -4.3% | **0.9729** | 1.0000 | 1.0000 |
+| **ONNX INT8 Dynamic** | **56.1 MB** | **844.38 ms** | **913.66 ms** | **+46.4%** | **0.9695** | 1.0000 | **0.9655** |
+| **ONNX INT8 Static (QDQ)** | 56.2 MB | 1083.80 ms | 1224.51 ms | +28.2% | 0.9593 | 1.0000 | 0.8616 |
 
 > **Notes on Table 2:**
 > - **Stage 1 baseline dashes (`—`):** Candidates are pre-constructed without cross-encoder inference, so rerank latency is not applicable.
 > - **Synthetic candidate pool caveat:** Relevant documents are injected at deterministic initial ranks (5–24) across a small 120-document demo corpus to isolate reranker lifting and FP32-vs-INT8 parity. Saturated `MRR@10 = 1.0000` reflects this controlled pool rather than an open-domain IR benchmark (see Table 3B below for external BEIR SciFact results).
-> - **Static QDQ calibration domain shift:** `onnx_int8_static` was calibrated on technical queries while `data/corpus.jsonl` uses the Travel & Airlines domain, explaining why its Spearman fidelity drops to `0.8578` while `onnx_int8_dynamic` maintains `0.9675 > 0.95`.
+> - **Static QDQ vs Dynamic INT8 (calibrated on Travel domain):** `onnx_int8_static` was re-calibrated with `MinMax` on `200` balanced Travel & Airlines `(query, passage)` pairs (`57` positive / `143` negative from `data/corpus.jsonl` + `data/queries.jsonl`, reaching $\rho = 0.9919$ on 50 calibration pairs) and non-deterministic `set` relevance assignment in `benchmark_reranker.py` was fixed. Across all 60 benchmark queries, ranking quality and Spearman fidelity now align monotonically without inversion: `pytorch_fp32` (`0.9729` NDCG@10, `52/60` exact Top-2 ordering) > `onnx_int8_dynamic` (`0.9695` NDCG@10 / `-0.34` pt, $\bar{\rho} = 0.9655$, `51/60` exact Top-2) > `onnx_int8_static` (`0.9593` NDCG@10 / `-1.36` pt, $\bar{\rho} = 0.8616$, `48/60` exact Top-2), with every backend placing both relevant docs in the Top-2 on `60/60` queries. Because fixed `MinMax` activation scales introduce slight noise across low-scoring distractors and QDQ overhead runs slower on non-server CPUs (`+28.2%` vs `+46.4%` P95), **`onnx_int8_dynamic`** (per-batch `DynamicQuantizeLinear`) remains the default backend.
 
 ### 3A. Synthetic Demo — Travel & Airlines (`benchmarks/results/stage1_retrieval_metrics.json`)
 

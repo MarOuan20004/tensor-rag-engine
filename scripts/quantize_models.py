@@ -46,36 +46,143 @@ logger = logging.getLogger("quantize_models")
 
 
 def build_calibration_pairs(
-    num_pairs: int = 200, corpus_path: Path | None = None
-) -> list[tuple[str, str]]:
-    """Construit 200 paires (requete, passage) representatives du domaine technique RAG."""
+    num_pairs: int = 200,
+    corpus_path: Path | None = None,
+    queries_path: Path | None = None,
+) -> tuple[list[tuple[str, str]], dict[str, Any]]:
+    """Build calibration (query, passage) pairs and provenance metadata."""
     pairs: list[tuple[str, str]] = []
 
     if corpus_path is not None and corpus_path.is_file():
-        logger.info("Chargement des paires de calibration depuis %s", corpus_path)
-        docs: list[str] = []
+        corpus_items: list[dict[str, Any]] = []
         with corpus_path.open("r", encoding="utf-8") as fh:
             for line in fh:
                 line = line.strip()
-                if not line:
-                    continue
-                item = json.loads(line)
-                text = item.get("text") or item.get("content") or ""
-                if text:
-                    docs.append(text)
-        if docs:
-            base_queries = [
-                "How does Qdrant Reciprocal Rank Fusion combine dense and sparse BM25 scores?",
-                "How to prevent blocking asyncio event loop during CPU ONNX inference in FastAPI?",
-                "What causes error code ERR_QDRANT_TIMEOUT_504 during hybrid prefetch?",
-                "Why use INT8 dynamic quantization on Cross-Encoder linear layers?",
-                "How to configure intra_op_num_threads in onnxruntime InferenceSession?",
+                if line:
+                    corpus_items.append(json.loads(line))
+
+        docs_by_id: dict[str, dict[str, Any]] = {}
+        formatted_docs: list[tuple[str, str, str]] = []
+        for idx, item in enumerate(corpus_items):
+            doc_id = str(item.get("doc_id") or f"DOC-{idx}")
+            title = str(item.get("title") or "").strip()
+            body = str(item.get("text") or item.get("content") or "").strip()
+            full_text = f"{title}\n{body}".strip()
+            domain = str(item.get("domain") or "")
+            if full_text:
+                entry = {
+                    "doc_id": doc_id,
+                    "title": title,
+                    "full_text": full_text,
+                    "domain": domain,
+                }
+                docs_by_id[doc_id] = entry
+                formatted_docs.append((doc_id, full_text, domain))
+
+        if queries_path is not None and queries_path.is_file() and docs_by_id:
+            logger.info(
+                "Chargement des paires de calibration depuis %s et %s",
+                corpus_path,
+                queries_path,
+            )
+            queries_data = [
+                json.loads(line)
+                for line in queries_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
             ]
-            for i in range(num_pairs):
-                q = base_queries[i % len(base_queries)]
-                d = docs[i % len(docs)]
-                pairs.append((q, d))
-            return pairs[:num_pairs]
+            if queries_data:
+                pos_count = 0
+                neg_count = 0
+                cycle_idx = 0
+                while len(pairs) < num_pairs:
+                    q_idx = cycle_idx % len(queries_data)
+                    q_item = queries_data[q_idx]
+                    q_text = str(q_item.get("query_text") or q_item.get("query") or "").strip()
+                    rel_ids_ordered = [
+                        str(rid)
+                        for rid in q_item.get("relevant_doc_ids", [])
+                        if str(rid) in docs_by_id
+                    ]
+                    if not q_text or not rel_ids_ordered:
+                        cycle_idx += 1
+                        if cycle_idx > num_pairs + len(queries_data):
+                            break
+                        continue
+
+                    rel_id_set = set(rel_ids_ordered)
+                    rel_domains = {
+                        docs_by_id[rid]["domain"]
+                        for rid in rel_ids_ordered
+                        if docs_by_id[rid]["domain"]
+                    }
+                    # Cycle through all relevant docs across rounds (1 positive per step)
+                    pos_doc_id = rel_ids_ordered[
+                        (cycle_idx // len(queries_data)) % len(rel_ids_ordered)
+                    ]
+                    pairs.append((q_text, docs_by_id[pos_doc_id]["full_text"]))
+                    pos_count += 1
+                    if len(pairs) >= num_pairs:
+                        break
+
+                    # Draw 2-3 negatives per positive (preferring other domains first)
+                    other_domain_negs = [
+                        txt
+                        for did, txt, dom in formatted_docs
+                        if did not in rel_id_set and dom not in rel_domains
+                    ]
+                    if not other_domain_negs:
+                        other_domain_negs = [
+                            txt for did, txt, _ in formatted_docs if did not in rel_id_set
+                        ]
+
+                    n_negs = 3 if (cycle_idx % 2 == 0) else 2
+                    for neg_offset in range(n_negs):
+                        if len(pairs) >= num_pairs or not other_domain_negs:
+                            break
+                        neg_idx = (cycle_idx * 7 + neg_offset) % len(other_domain_negs)
+                        pairs.append((q_text, other_domain_negs[neg_idx]))
+                        neg_count += 1
+
+                    cycle_idx += 1
+
+                if pairs:
+                    return pairs[:num_pairs], {
+                        "source": f"{corpus_path} + {queries_path}",
+                        "domain": "travel_airlines",
+                        "positive_pairs": pos_count,
+                        "negative_pairs": neg_count,
+                    }
+
+        if formatted_docs:
+            logger.info("Chargement des paires de calibration depuis %s", corpus_path)
+            pos_count = 0
+            neg_count = 0
+            idx = 0
+            while len(pairs) < num_pairs:
+                did, pos_text, pos_dom = formatted_docs[idx % len(formatted_docs)]
+                title_hint = docs_by_id[did]["title"] or did
+                q_text = f"What are the policy rules for {title_hint}?"
+                pairs.append((q_text, pos_text))
+                pos_count += 1
+                if len(pairs) >= num_pairs:
+                    break
+                neg_pool = [
+                    txt for ndid, txt, ndom in formatted_docs if ndid != did and ndom != pos_dom
+                ] or [txt for ndid, txt, _ in formatted_docs if ndid != did]
+                for neg_offset in range(2):
+                    if len(pairs) >= num_pairs or not neg_pool:
+                        break
+                    neg_idx = (idx * 5 + neg_offset) % len(neg_pool)
+                    pairs.append((q_text, neg_pool[neg_idx]))
+                    neg_count += 1
+                idx += 1
+
+            return pairs[:num_pairs], {
+                "source": str(corpus_path),
+                "domain": "corpus_derived",
+                "positive_pairs": pos_count,
+                "negative_pairs": neg_count,
+            }
 
     # Jeu deterministe de paires techniques de calibration (longueurs variees : 20 a 220 tokens)
     technical_queries = [
@@ -154,7 +261,12 @@ def build_calibration_pairs(
         pairs.append((technical_queries[q_idx], passage_variant))
         idx += 1
 
-    return pairs[:num_pairs]
+    return pairs[:num_pairs], {
+        "source": "fallback_synthetic",
+        "domain": "technical_rag_fallback",
+        "positive_pairs": None,
+        "negative_pairs": None,
+    }
 
 
 class CrossEncoderCalibrationReader(CalibrationDataReader):
@@ -174,14 +286,24 @@ class CrossEncoderCalibrationReader(CalibrationDataReader):
 
         for start in range(0, len(pairs), batch_size):
             end = min(start + batch_size, len(pairs))
-            enc = tokenizer(
-                queries[start:end],
-                docs[start:end],
-                padding="longest",
-                truncation="longest_first",
-                max_length=max_length,
-                return_tensors="np",
-            )
+            try:
+                enc = tokenizer(
+                    queries[start:end],
+                    docs[start:end],
+                    padding="longest",
+                    truncation="only_second",
+                    max_length=max_length,
+                    return_tensors="np",
+                )
+            except ValueError:
+                enc = tokenizer(
+                    queries[start:end],
+                    docs[start:end],
+                    padding="longest",
+                    truncation="longest_first",
+                    max_length=max_length,
+                    return_tensors="np",
+                )
             feed: dict[str, np.ndarray] = {}
             for name in input_names:
                 if name in enc:
@@ -199,6 +321,13 @@ class CrossEncoderCalibrationReader(CalibrationDataReader):
         self._iterator = iter(self.batches)
 
 
+CALIBRATION_METHODS: dict[str, CalibrationMethod] = {
+    "minmax": CalibrationMethod.MinMax,
+    "entropy": CalibrationMethod.Entropy,
+    "percentile": CalibrationMethod.Percentile,
+}
+
+
 def export_and_quantize(
     model_id: str,
     output_dir: Path,
@@ -206,6 +335,8 @@ def export_and_quantize(
     calibration_samples: int = 200,
     cache_dir: Path | None = None,
     corpus_path: Path | None = None,
+    queries_path: Path | None = None,
+    calibration_method: str = "minmax",
 ) -> dict[str, Any]:
     """Exporte le Cross-Encoder en ONNX FP32, genere les versions INT8 et verifie la parite."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -288,12 +419,23 @@ def export_and_quantize(
         weight_type=QuantType.QInt8,
     )
 
+    method_key = calibration_method.lower()
+    if method_key not in CALIBRATION_METHODS:
+        raise ValueError(
+            f"Unsupported calibration method '{calibration_method}'. "
+            f"Expected one of: {list(CALIBRATION_METHODS)}."
+        )
+    ort_calib_method = CALIBRATION_METHODS[method_key]
+
     logger.info(
-        "4/5 - Quantification statique INT8 avec calibration MinMax sur %d paires...",
+        "4/5 - Quantification statique INT8 avec calibration %s sur %d paires...",
+        ort_calib_method.name,
         calibration_samples,
     )
-    calib_pairs = build_calibration_pairs(
-        num_pairs=calibration_samples, corpus_path=corpus_path
+    calib_pairs, calib_meta = build_calibration_pairs(
+        num_pairs=calibration_samples,
+        corpus_path=corpus_path,
+        queries_path=queries_path,
     )
 
     # Inspection des noms d'entrees sur le modele FP32
@@ -319,7 +461,7 @@ def export_and_quantize(
         reduce_range=True,
         activation_type=QuantType.QUInt8,
         weight_type=QuantType.QInt8,
-        calibrate_method=CalibrationMethod.MinMax,
+        calibrate_method=ort_calib_method,
     )
 
     if preprocessed_path.exists():
@@ -373,6 +515,14 @@ def export_and_quantize(
         "commit_hash": getattr(hf_config, "_commit_hash", "unknown"),
         "max_length": max_length,
         "calibration_samples": calibration_samples,
+        "calibration": {
+            "source": calib_meta["source"],
+            "domain": calib_meta["domain"],
+            "method": ort_calib_method.name,
+            "num_pairs": len(calib_pairs),
+            "positive_pairs": calib_meta["positive_pairs"],
+            "negative_pairs": calib_meta["negative_pairs"],
+        },
         "input_names": input_names,
         "output_names": [o.name for o in fp32_sess.get_outputs()],
         "files": {
@@ -455,8 +605,21 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--corpus-path",
         type=Path,
-        default=None,
-        help="Optional path to technical corpus JSONL file.",
+        default=Path("data/corpus.jsonl"),
+        help="Optional path to domain corpus JSONL file.",
+    )
+    parser.add_argument(
+        "--queries-path",
+        type=Path,
+        default=Path("data/queries.jsonl"),
+        help="Optional path to domain queries JSONL file.",
+    )
+    parser.add_argument(
+        "--calibration-method",
+        type=str,
+        choices=["minmax", "entropy", "percentile"],
+        default="minmax",
+        help="Calibration method for static QDQ quantization.",
     )
     return parser.parse_args()
 
@@ -470,4 +633,6 @@ if __name__ == "__main__":
         calibration_samples=args.calibration_samples,
         cache_dir=settings.cache_dir,
         corpus_path=args.corpus_path,
+        queries_path=args.queries_path,
+        calibration_method=args.calibration_method,
     )

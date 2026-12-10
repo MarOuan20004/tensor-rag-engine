@@ -1,9 +1,17 @@
 {
-  "timestamp_utc": "2026-11-14T02:54:33.581506+00:00",
+  "timestamp_utc": "2026-12-10T03:08:33.014964+00:00",
   "source_model_id": "cross-encoder/ms-marco-MiniLM-L-6-v2",
   "commit_hash": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
   "max_length": 256,
   "calibration_samples": 200,
+  "calibration": {
+    "source": "data/corpus.jsonl + data/queries.jsonl",
+    "domain": "travel_airlines",
+    "method": "MinMax",
+    "num_pairs": 200,
+    "positive_pairs": 57,
+    "negative_pairs": 143
+  },
   "input_names": [
     "input_ids",
     "attention_mask",
@@ -27,10 +35,10 @@
     }
   },
   "verification_50_pairs": {
-    "pytorch_vs_onnx_fp32_max_abs_diff": 4.8e-06,
-    "pytorch_vs_onnx_fp32_mean_abs_diff": 1.3e-06,
-    "pytorch_vs_int8_dynamic_spearman_rho": 0.9976,
-    "pytorch_vs_int8_static_spearman_rho": 0.99083
+    "pytorch_vs_onnx_fp32_max_abs_diff": 5.2e-06,
+    "pytorch_vs_onnx_fp32_mean_abs_diff": 1.4e-06,
+    "pytorch_vs_int8_dynamic_spearman_rho": 0.99789,
+    "pytorch_vs_int8_static_spearman_rho": 0.99189
   },
   "software_versions": {
     "python": "3.12.3",
@@ -38,5 +46,5 @@
     "transformers": "4.53.3",
     "onnxruntime": "1.31.1"
   },
-  "total_export_seconds": 23.85
+  "total_export_seconds": 25.76
 }
